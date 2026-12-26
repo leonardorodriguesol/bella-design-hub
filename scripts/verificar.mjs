@@ -4,10 +4,12 @@
 // saída: 0 = passou | 1 = falhou | 2 = passou, mas há algo NÃO VERIFICADO
 import { spawn, spawnSync } from 'node:child_process'
 import fs from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
-const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+// com a letra da unidade minúscula (c:\), o Vitest não encontra os testes no Windows
+const root = fs.realpathSync.native(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..'))
 const frontend = path.join(root, 'frontend')
 const everything = process.argv.includes('--tudo')
 const unknown = process.argv.slice(2).filter((arg) => arg !== '--tudo')
@@ -25,21 +27,33 @@ function changedFiles() {
   return git.stdout.split('\0').filter(Boolean).map((entry) => entry.slice(3))
 }
 
-function run(name, command, args, cwd) {
+function run(name, command, args, cwd, timeout = TIMEOUT) {
   return new Promise((resolve) => {
     const start = Date.now()
     let output = ''
-    const child = spawn(command, args, { cwd, timeout: TIMEOUT, windowsHide: true, env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: undefined } })
+    const child = spawn(command, args, { cwd, timeout, windowsHide: true, env: { ...process.env, NO_COLOR: '1', FORCE_COLOR: undefined } })
     child.stdout.on('data', (data) => (output += data))
     child.stderr.on('data', (data) => (output += data))
     const finish = (ok, extra = '') => resolve({ name, status: ok ? 'PASSOU' : 'FALHOU', output: output + extra, seconds: (Date.now() - start) / 1000 })
     child.on('error', (error) => finish(false, error.message))
-    child.on('close', (code, signal) => finish(code === 0, signal ? `\nInterrompido (${signal}); limite de ${TIMEOUT / 60_000} min.` : ''))
+    child.on('close', (code, signal) => finish(code === 0, signal ? `\nInterrompido (${signal}); limite de ${timeout / 60_000} min.` : ''))
   })
 }
 
 const notVerified = (name, reason) => ({ name, status: 'NÃO VERIFICADO', reason })
 const bin = (...parts) => path.join(frontend, 'node_modules', ...parts)
+
+// caminho de um arquivo dentro do node_modules de uma pasta
+const dependency = (folder, ...parts) => path.join(root, folder, 'node_modules', ...parts)
+const tsc = (folder) => run(`${folder}: tipos`, process.execPath, [dependency(folder, 'typescript', 'bin', 'tsc'), '-p', 'tsconfig.json'], path.join(root, folder))
+const eslint = (folder) => run(`${folder}: lint`, process.execPath, [dependency(folder, 'eslint', 'bin', 'eslint.js'), '.'], path.join(root, folder))
+
+// o código de uma pasta importa o das anteriores e precisa das dependências delas
+function missingDependencies(name, folders) {
+  const missing = folders.filter((folder) => !fs.existsSync(dependency(folder)))
+  if (!missing.length) return null
+  return notVerified(name, `dependências não instaladas; rode "npm ci" em ${missing.map((folder) => `${folder}/`).join(', ')}`)
+}
 
 async function checkFrontend(files) {
   if (!fs.existsSync(bin('vitest'))) return [notVerified('frontend', 'dependências não instaladas; rode "npm ci" em frontend/')]
@@ -61,6 +75,46 @@ async function checkFrontend(files) {
   return results
 }
 
+async function checkShared() {
+  return [missingDependencies('shared', ['shared']) ?? (await tsc('shared'))]
+}
+
+async function checkServer() {
+  const missing = missingDependencies('server', ['shared', 'server'])
+  if (missing) return [missing]
+  return Promise.all([
+    tsc('server'),
+    eslint('server'),
+    run('server: testes', process.execPath, [dependency('server', 'vitest', 'vitest.mjs'), 'run'], path.join(root, 'server')),
+  ])
+}
+
+async function checkDesktop(changed) {
+  const missing = missingDependencies('desktop', ['shared', 'server', 'desktop'])
+  if (missing) return [missing]
+  // mudança só no servidor ou no shared confere apenas os tipos
+  const jobs = [tsc('desktop')]
+  if (everything || changed) jobs.push(eslint('desktop'))
+  return Promise.all(jobs)
+}
+
+async function packageDesktop() {
+  const desktop = path.join(root, 'desktop')
+  const build = await run('desktop: build', process.execPath, ['scripts/build.mjs'], desktop)
+  if (build.status !== 'PASSOU') return [build]
+  // fora do projeto: o VS Code prende o app.asar de desktop/release e o empacotamento seguinte falha
+  const output = fs.mkdtempSync(path.join(os.tmpdir(), 'bella-pacote-'))
+  const args = [dependency('desktop', 'electron-builder', 'cli.js'), '--win', '--x64', '--publish', 'never', `-c.directories.output=${output}`]
+  // a primeira vez baixa o Electron e o instalador
+  const result = await run('desktop: pacote', process.execPath, args, desktop, 2 * TIMEOUT)
+  try {
+    fs.rmSync(output, { recursive: true, force: true })
+  } catch {
+    // arquivo ainda em uso; a pasta fica nos temporários
+  }
+  return [build, result]
+}
+
 async function checkBackend() {
   const sdks = spawnSync('dotnet', ['--list-sdks'], { encoding: 'utf8' })
   if (sdks.error || !sdks.stdout.trim()) return [notVerified('backend: compilação e testes', 'SDK do .NET não instalado; só o CI do GitHub confere')]
@@ -70,13 +124,22 @@ async function checkBackend() {
 const files = everything ? [] : changedFiles()
 const inFrontend = files.filter((file) => file.startsWith('frontend/') && !file.endsWith('.md'))
 const inBackend = files.filter((file) => file.startsWith('backend/') && !file.endsWith('.md'))
+const inFolder = (folder) => files.filter((file) => file.startsWith(`${folder}/`) && !file.endsWith('.md'))
+const inShared = inFolder('shared').length > 0
+const inServer = inFolder('server').length > 0
+const inDesktop = inFolder('desktop').length > 0
 const isDocs = (file) => /\.md$/.test(file) || file === '.gitignore'
-const others = files.filter((file) => !/^(frontend|backend)\//.test(file) && !isDocs(file))
+const others = files.filter((file) => !/^(frontend|backend|shared|server|desktop)\//.test(file) && !isDocs(file))
 
 const jobs = []
 if (everything || inFrontend.length) jobs.push(checkFrontend(inFrontend))
 if (everything || inBackend.length) jobs.push(checkBackend())
+if (everything || inShared) jobs.push(checkShared())
+if (everything || inShared || inServer) jobs.push(checkServer())
+if (everything || inShared || inServer || inDesktop) jobs.push(checkDesktop(inDesktop))
 const results = (await Promise.all(jobs)).flat()
+// o pacote só é gerado depois de tudo conferido
+if (everything && !missingDependencies('desktop', ['shared', 'server', 'desktop'])) results.push(...(await packageDesktop()))
 if (others.length) results.push(notVerified('outros arquivos', `sem verificação automática: ${others.join(', ')}`))
 
 if (!results.length) console.log('Nada para verificar.')

@@ -1,0 +1,85 @@
+name: Server CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+
+env:
+  NODE_VERSION: 24
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install shared dependencies
+        run: npm ci
+        working-directory: shared
+
+      - name: Install server dependencies
+        run: npm ci
+        working-directory: server
+
+      - name: Typecheck shared
+        run: npm run typecheck
+        working-directory: shared
+
+      - name: Typecheck
+        run: npm run typecheck
+        working-directory: server
+
+      - name: Lint
+        run: npm run lint
+        working-directory: server
+
+      - name: Test
+        run: npm run test
+        working-directory: server
+
+  package:
+    runs-on: windows-latest
+    needs: tests
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+
+      - name: Install shared dependencies
+        run: npm ci
+        working-directory: shared
+
+      - name: Install server dependencies
+        run: npm ci
+        working-directory: server
+
+      - name: Install desktop dependencies
+        run: npm ci
+        working-directory: desktop
+
+      - name: Package
+        run: npm run package
+        working-directory: desktop
+
+      # o bash espera o programa terminar e devolve o código de saída
+      - name: Smoke test
+        shell: bash
+        run: |
+          "./release/win-unpacked/Bella Design Hub.exe" --smoke-test || {
+            cat "$TEMP/bella-design-hub-smoke-test.log"
+            exit 1
+          }
+        working-directory: desktop

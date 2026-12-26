@@ -55,3 +55,7 @@ Thumbs.db
 # Claude Code e tarefas em andamento
 local/
 .claude/settings.local.json
+
+# Servidor e programa
+server/data/
+desktop/release/
