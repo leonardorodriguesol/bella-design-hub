@@ -5,6 +5,8 @@ import { handleError } from './lib/errors.ts'
 import { localOnly } from './lib/local-only.ts'
 import { customerRoutes } from './modules/customers/customers.routes.ts'
 import { expenseRoutes } from './modules/expenses/expenses.routes.ts'
+import { productionRoutes } from './modules/production/production.routes.ts'
+import { productRoutes } from './modules/products/products.routes.ts'
 
 interface AppOptions {
   db: Db
@@ -25,6 +27,8 @@ export function createApp({ db, allowedOrigins = [] }: AppOptions) {
 
   app.route('/api/customers', customerRoutes(db))
   app.route('/api/expenses', expenseRoutes(db))
+  app.route('/api/products', productRoutes(db))
+  app.route('/api/productionSchedules', productionRoutes(db))
 
   return app
 }
