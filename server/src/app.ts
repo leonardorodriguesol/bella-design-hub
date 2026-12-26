@@ -1,13 +1,20 @@
 import { sql } from 'drizzle-orm'
 import { Hono } from 'hono'
-import type { openDatabase } from './db/client.ts'
+import type { Db } from './db/client.ts'
+import { handleError } from './lib/errors.ts'
+import { localOnly } from './lib/local-only.ts'
 
 interface AppOptions {
-  db: ReturnType<typeof openDatabase>['db']
+  db: Db
+  /** Origens aceitas além do próprio servidor. */
+  allowedOrigins?: string[]
 }
 
-export function createApp({ db }: AppOptions) {
+export function createApp({ db, allowedOrigins = [] }: AppOptions) {
   const app = new Hono()
+
+  app.use(localOnly(allowedOrigins))
+  app.onError(handleError)
 
   app.get('/health', (c) => {
     db.get(sql`select 1`)
