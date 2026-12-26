@@ -2,13 +2,10 @@ import { randomUUID } from 'node:crypto'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { serviceOrderItems, serviceOrders } from '../../db/schema.ts'
-import { createTestClient } from '../../test/client.ts'
+import { byDifference, createTestClient, differs, external } from '../../test/client.ts'
 
 const api = createTestClient()
 afterAll(() => api.close())
-
-/** Os testes que gravam ou leem o banco direto não rodam contra um servidor externo. */
-const external = Boolean(process.env.CONTRACT_BASE_URL)
 
 const URL = '/api/serviceOrders'
 const UUID = /^[0-9a-f-]{36}$/i
@@ -150,8 +147,24 @@ const copied = (items: OrderItem[]) =>
 
 const asExtra = (item: typeof extra) => ({ ...item, orderItemId: undefined, isExtra: true })
 
+/** Contra o .NET, que devolve os itens sem ordem (item g), compara ordenado; no servidor novo, a ordem vale. */
+const anyOrder = <T>(values: T[]) =>
+  external ? [...values].sort((a, b) => JSON.stringify(a).localeCompare(JSON.stringify(b))) : values
+
+/** Para comparar itens: contra o .NET, sem ordem, sem `isExtra` e sem o `orderItem` aninhado, que só ele manda. */
+const comparable = (items: object[]) =>
+  external
+    ? anyOrder(
+        items.map((item) =>
+          Object.fromEntries(Object.entries(item).filter(([key]) => key !== 'isExtra' && key !== 'orderItem')),
+        ),
+      )
+    : items
+
 async function expectFieldError(response: Response, field: string) {
   expect(response.status).toBe(400)
+  // o corpo do 404 e do 400 é diferença listada: contra o .NET, vale só o status
+  if (external) return
   const result = (await response.json()) as { title: string; status: number; errors: Record<string, string[]> }
   expect(result).toMatchObject({ title: 'Dados inválidos.', status: 400 })
   expect(Object.keys(result.errors)).toEqual([field])
@@ -175,7 +188,7 @@ async function withFailingItem(action: () => Promise<void>) {
 }
 
 describe('cadastro de ordens de serviço', () => {
-  it('cria com todos os campos, status 0, pedido e cliente', async () => {
+  it.skipIf(differs('isExtra'))('cria com todos os campos, status 0, pedido e cliente', async () => {
     const order = await createOrder()
 
     const created = await create(order, { responsible: 'João', notes: 'Levar escada' })
@@ -220,7 +233,7 @@ describe('cadastro de ordens de serviço', () => {
     expect((await create(await createOrder(), { status: 2 })).status).toBe(0)
   })
 
-  it('aceita a data em ISO e devolve só o dia', async () => {
+  it.skipIf(differs('formato das datas'))('aceita a data em ISO e devolve só o dia', async () => {
     const created = await create(await createOrder(), { scheduledDate: '2026-03-10T00:00:00.000Z' })
 
     expect(created.scheduledDate).toBe('2026-03-10')
@@ -237,7 +250,7 @@ describe('montagem dos itens', () => {
 
     const created = await create(order, { items })
 
-    expect(content(created.items)).toEqual(copied(order.items))
+    expect(comparable(content(created.items))).toEqual(comparable(copied(order.items)))
   })
 
   it('copia o pedido e acrescenta os avulsos depois, na ordem enviada', async () => {
@@ -246,8 +259,8 @@ describe('montagem dos itens', () => {
 
     const created = await create(order, { items: [extra, second] })
 
-    expect(content(created.items)).toEqual([...copied(order.items), asExtra(extra), asExtra(second)])
-    expect(content((await find(created.id)).items)).toEqual(content(created.items))
+    expect(comparable(content(created.items))).toEqual(comparable([...copied(order.items), asExtra(extra), asExtra(second)]))
+    expect(comparable(content((await find(created.id)).items))).toEqual(comparable(content(created.items)))
   })
 
   it('com item vinculado, entram só os vinculados com os valores enviados, e os avulsos depois', async () => {
@@ -256,7 +269,7 @@ describe('montagem dos itens', () => {
 
     const created = await create(order, { items: [extra, linked] })
 
-    expect(content(created.items)).toEqual([{ ...linked, isExtra: false }, asExtra(extra)])
+    expect(comparable(content(created.items))).toEqual(comparable([{ ...linked, isExtra: false }, asExtra(extra)]))
   })
 
   it.skipIf(external)('guarda o preço em centavos', async () => {
@@ -300,8 +313,8 @@ describe('mudanças no pedido depois da OS', () => {
 
     const found = await find(created.id)
     expect(found.items.map(({ orderItemId }) => orderItemId)).toEqual([undefined, undefined, undefined])
-    expect(found.items.map(({ unitPrice }) => unitPrice)).toEqual([1000, 200.5, 150])
-    expect(found.items.map(({ isExtra }) => isExtra)).toEqual([false, false, true])
+    expect(anyOrder(found.items.map(({ unitPrice }) => unitPrice))).toEqual(anyOrder([1000, 200.5, 150]))
+    if (!external) expect(found.items.map(({ isExtra }) => isExtra)).toEqual([false, false, true])
   })
 
   it('passa a usar o preço atual no PUT', async () => {
@@ -311,13 +324,13 @@ describe('mudanças no pedido depois da OS', () => {
 
     const updated = await update(created.id, edited, { items: [extra] })
 
-    expect(content(updated.items)).toEqual([...copied(edited.items), asExtra(extra)])
-    expect(updated.items.map(({ unitPrice }) => unitPrice)).toEqual([1010, 210.5, 150])
+    expect(comparable(content(updated.items))).toEqual(comparable([...copied(edited.items), asExtra(extra)]))
+    expect(anyOrder(updated.items.map(({ unitPrice }) => unitPrice))).toEqual(anyOrder([1010, 210.5, 150]))
   })
 })
 
 describe('alteração e status', () => {
-  it('troca os campos, preenche updatedAt, mantém createdAt e limpa os opcionais ausentes', async () => {
+  it.skipIf(differs('POST e PUT da OS sem o registro completo'))('troca os campos, preenche updatedAt, mantém createdAt e limpa os opcionais ausentes', async () => {
     const order = await createOrder()
     const created = await create(order, { responsible: 'João', notes: 'Levar escada' })
 
@@ -334,7 +347,7 @@ describe('alteração e status', () => {
     expect(await find(created.id)).toEqual(updated)
   })
 
-  it('permite trocar o pedido e o cliente da OS', async () => {
+  it.skipIf(differs('POST e PUT da OS sem o registro completo'))('permite trocar o pedido e o cliente da OS', async () => {
     const created = await create(await createOrder())
     const other = await createOrder(await createCustomer())
 
@@ -355,8 +368,8 @@ describe('alteração e status', () => {
     const updated = await update(created.id, order, { items: [extra] })
 
     expect(updated.status).toBe(1)
-    expect(content(updated.items)).toEqual(content(created.items))
-    expect((await find(created.id)).items).toEqual(updated.items)
+    expect(comparable(content(updated.items))).toEqual(comparable(content(created.items)))
+    expect(comparable((await find(created.id)).items)).toEqual(comparable(updated.items))
   })
 
   it.skipIf(external)('o PUT apaga do banco os itens antigos', async () => {
@@ -369,7 +382,7 @@ describe('alteração e status', () => {
     expect(rows.map(({ id }) => id).sort()).toEqual(updated.items.map(({ id }) => id).sort())
   })
 
-  it('o PATCH muda para qualquer status e devolve o registro completo', async () => {
+  it.skipIf(differs('PATCH da OS devolve o registro completo'))('o PATCH muda para qualquer status e devolve o registro completo', async () => {
     const created = await create(await createOrder())
 
     for (const status of [1, 2, 3, 0]) {
@@ -380,16 +393,16 @@ describe('alteração e status', () => {
     }
   })
 
-  it.each([
-    ['fora da lista', 4],
-    ['em texto', 'InRoute'],
-    ['ausente', undefined],
-  ])('recusa status %s no PATCH', async (_case, status) => {
+  const refuseStatus = async (_case: string, status: unknown) => {
     const created = await create(await createOrder())
 
     await expectFieldError(await api.patch(`${URL}/${created.id}/status`, { status }), 'status')
     expect(await find(created.id)).toEqual(created)
-  })
+  }
+
+  it.skipIf(differs('enum fora da lista')).each([['fora da lista', 4]])('recusa status %s no PATCH', refuseStatus)
+  it.skipIf(differs('POST e PUT da OS sem o registro completo')).each([['em texto', 'InRoute']])('recusa status %s no PATCH', refuseStatus)
+  it.skipIf(differs('campo ausente ou número em texto')).each([['ausente', undefined]])('recusa status %s no PATCH', refuseStatus)
 })
 
 describe('referências', () => {
@@ -417,18 +430,18 @@ describe('referências', () => {
     const response = await api.post(URL, body(order, await change(order)))
 
     expect(response.status).toBe(400)
-    expect(await json(response)).toEqual(error)
+    if (!external) expect(await json(response)).toEqual(error)
     expect(await list(`?orderId=${order.id}`)).toEqual([])
   })
 
-  it.each(cases)('recusa no PUT %s e não altera a OS', async (_case, change, error) => {
+  it.skipIf(differs('POST e PUT da OS sem o registro completo')).each(cases)('recusa no PUT %s e não altera a OS', async (_case, change, error) => {
     const order = await createOrder()
     const created = await create(order)
 
     const response = await api.put(`${URL}/${created.id}`, body(order, await change(order)))
 
     expect(response.status).toBe(400)
-    expect(await json(response)).toEqual(error)
+    if (!external) expect(await json(response)).toEqual(error)
     expect(await find(created.id)).toEqual(created)
   })
 })
@@ -465,19 +478,29 @@ describe('validação', () => {
     ['preço acima do limite', 'items.0.unitPrice', withItem({ unitPrice: 9999999999.01 })],
   ]
 
-  it.each(invalid)('recusa %s no POST', async (_case, field, change) => {
-    const order = await createOrder()
+  /** Casos em que o status do .NET é outro, com o motivo. Os demais são comparados com ele. */
+  const reasons: Parameters<typeof byDifference>[1] = {
+    'sem data': 'scheduledDate obrigatória',
+    'preço com 3 casas': 'dinheiro com 3 casas',
+    'preço ausente': 'campo ausente ou número em texto',
+  }
 
-    await expectFieldError(await api.post(URL, body(order, change)), field)
-  })
+  for (const [reason, cases] of byDifference(invalid, reasons)) {
+    it.skipIf(differs(reason)).each(cases)('recusa %s no POST', async (_case, field, change) => {
+      const order = await createOrder()
 
-  it.each(invalid)('recusa %s no PUT e não altera a OS', async (_case, field, change) => {
-    const order = await createOrder()
-    const created = await create(order)
+      await expectFieldError(await api.post(URL, body(order, change)), field)
+    })
 
-    await expectFieldError(await api.put(`${URL}/${created.id}`, body(order, change)), field)
-    expect(await find(created.id)).toEqual(created)
-  })
+    // contra o .NET, o PUT que sobra não dá para comparar: o POST da OS não devolve o registro completo
+    it.skipIf(differs(reason ?? 'POST e PUT da OS sem o registro completo')).each(cases)('recusa %s no PUT e não altera a OS', async (_case, field, change) => {
+      const order = await createOrder()
+      const created = await create(order)
+
+      await expectFieldError(await api.put(`${URL}/${created.id}`, body(order, change)), field)
+      expect(await find(created.id)).toEqual(created)
+    })
+  }
 })
 
 describe.skipIf(external)('gravação em transação', () => {
@@ -507,7 +530,7 @@ describe.skipIf(external)('gravação em transação', () => {
 })
 
 describe('exclusão e OS inexistente', () => {
-  it('exclui com 204 e libera a exclusão do pedido', async () => {
+  it.skipIf(differs('409 em vez de 500'))('exclui com 204 e libera a exclusão do pedido', async () => {
     const order = await createOrder()
     const created = await create(order, { items: [extra] })
     expect((await api.delete(`/api/orders/${order.id}`)).status).toBe(409)
@@ -538,7 +561,7 @@ describe('exclusão e OS inexistente', () => {
 
     for (const response of responses) {
       expect(response.status).toBe(404)
-      expect(await json(response)).toEqual(NOT_FOUND)
+      if (!external) expect(await json(response)).toEqual(NOT_FOUND)
     }
   })
 })
@@ -577,9 +600,13 @@ describe('filtros e ordem', () => {
     expect(await filtered(`&status=${status}`)).toEqual([firstOfDay.id])
   })
 
+  const wholeDay: [string, string] = ['2026-05-10T00:00:00.000Z', '2026-05-10T23:59:59.999Z']
+  it.skipIf(differs('formato das datas')).each([wholeDay])('traz o dia inteiro de %s a %s', async (from, to) => {
+    expect(await filtered(`&scheduledFrom=${from}&scheduledTo=${to}`)).toEqual(ids([firstOfDay, secondOfDay]))
+  })
+
   it.each([
     ['2026-05-10', '2026-05-10'],
-    ['2026-05-10T00:00:00.000Z', '2026-05-10T23:59:59.999Z'],
   ])('traz o dia inteiro de %s a %s', async (from, to) => {
     expect(await filtered(`&scheduledFrom=${from}&scheduledTo=${to}`)).toEqual(ids([firstOfDay, secondOfDay]))
   })
@@ -606,10 +633,12 @@ describe('itens repetidos, espaços e ids que não são UUID', () => {
 
     const created = await create(order, { items: [linked, linked] })
 
-    expect(content(created.items)).toEqual([
-      { ...linked, isExtra: false },
-      { ...linked, isExtra: false },
-    ])
+    expect(comparable(content(created.items))).toEqual(
+      comparable([
+        { ...linked, isExtra: false },
+        { ...linked, isExtra: false },
+      ]),
+    )
   })
 
   it('apara os espaços da descrição dos itens', async () => {
@@ -618,10 +647,10 @@ describe('itens repetidos, espaços e ids que não são UUID', () => {
 
     const created = await create(order, { items: [linked, { ...extra, description: ' Frete ' }] })
 
-    expect(created.items.map(({ description }) => description)).toEqual(['Porta', 'Frete'])
+    expect(anyOrder(created.items.map(({ description }) => description))).toEqual(anyOrder(['Porta', 'Frete']))
   })
 
-  it.each([
+  it.skipIf(differs('id que não é UUID')).each([
     ['orderId', { orderId: 'abc' }, NO_ORDER],
     ['customerId', { customerId: 'abc' }, WRONG_CUSTOMER],
     ['orderItemId', { items: [{ ...extra, orderItemId: 'abc' }] }, WRONG_ITEMS],
@@ -629,10 +658,10 @@ describe('itens repetidos, espaços e ids que não são UUID', () => {
     const response = await api.post(URL, body(await createOrder(), change))
 
     expect(response.status).toBe(400)
-    expect(await json(response)).toEqual(error)
+    if (!external) expect(await json(response)).toEqual(error)
   })
 
-  it.each(['customerId', 'orderId'])('devolve lista vazia no filtro %s que não é UUID', async (field) => {
+  it.skipIf(differs('id que não é UUID')).each(['customerId', 'orderId'])('devolve lista vazia no filtro %s que não é UUID', async (field) => {
     expect(await list(`?${field}=abc`)).toEqual([])
   })
 })

@@ -2,13 +2,10 @@ import { randomUUID } from 'node:crypto'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { customers, orderItems, orders, products } from '../../db/schema.ts'
-import { createTestClient } from '../../test/client.ts'
+import { byDifference, createTestClient, differs, external } from '../../test/client.ts'
 
 const api = createTestClient()
 afterAll(() => api.close())
-
-/** Os testes que gravam ou leem o banco direto não rodam contra um servidor externo. */
-const external = Boolean(process.env.CONTRACT_BASE_URL)
 
 const URL = '/api/products'
 const UUID = /^[0-9a-f-]{36}$/i
@@ -58,6 +55,8 @@ async function create(body: object = full) {
 
 async function expectFieldError(response: Response, field: string) {
   expect(response.status).toBe(400)
+  // o corpo do 404 e do 400 é diferença listada: contra o .NET, vale só o status
+  if (external) return
   const body = (await response.json()) as { title: string; status: number; errors: Record<string, string[]> }
   expect(body).toMatchObject({ title: 'Dados inválidos.', status: 400 })
   expect(Object.keys(body.errors)).toEqual([field])
@@ -95,7 +94,7 @@ describe('cadastro de produtos', () => {
     expect(row?.defaultSalePriceCents).toBe(123456)
   })
 
-  it('lista na ordem alfabética do português', async () => {
+  it.skipIf(differs('ordenação alfabética'))('lista na ordem alfabética do português', async () => {
     const ids: string[] = []
     for (const name of ['Carla', 'bruno', 'Álvaro']) ids.push((await create({ ...minimal, name })).id)
 
@@ -181,16 +180,25 @@ describe('validação do produto', () => {
     ['quantidade acima do limite', 'parts.0.quantity', withPart({ quantity: 2147483648 })],
   ]
 
-  it.each(invalid)('recusa %s no POST', async (_case, field, change) => {
-    await expectFieldError(await api.post(URL, { ...full, ...change }), field)
-  })
+  /** Casos em que o status do .NET é outro, com o motivo. Os demais são comparados com ele. */
+  const reasons: Parameters<typeof byDifference>[1] = {
+    'preço com 3 casas': 'dinheiro com 3 casas',
+    'preço ausente': 'campo ausente ou número em texto',
+    'preço em texto': 'campo ausente ou número em texto',
+  }
 
-  it.each(invalid)('recusa %s no PUT e não altera o produto', async (_case, field, change) => {
-    const created = await create()
+  for (const [reason, cases] of byDifference(invalid, reasons)) {
+    it.skipIf(differs(reason)).each(cases)('recusa %s no POST', async (_case, field, change) => {
+      await expectFieldError(await api.post(URL, { ...full, ...change }), field)
+    })
 
-    await expectFieldError(await api.put(`${URL}/${created.id}`, { ...full, ...change }), field)
-    expect(await find(created.id)).toEqual(created)
-  })
+    it.skipIf(differs(reason)).each(cases)('recusa %s no PUT e não altera o produto', async (_case, field, change) => {
+      const created = await create()
+
+      await expectFieldError(await api.put(`${URL}/${created.id}`, { ...full, ...change }), field)
+      expect(await find(created.id)).toEqual(created)
+    })
+  }
 
   it.each([
     ['ausentes', undefined],
@@ -199,6 +207,7 @@ describe('validação do produto', () => {
     const response = await api.post(URL, { ...full, parts })
 
     expect(response.status).toBe(400)
+    if (external) return
     const body = (await response.json()) as { errors: Record<string, string[]> }
     expect(body.errors.parts?.[0]).toMatch(/^Produto deve ter ao menos uma peça\.?$/)
   })
@@ -213,7 +222,7 @@ describe('produto que não existe', () => {
 
     for (const response of responses) {
       expect(response.status).toBe(404)
-      expect(await json(response)).toEqual(NOT_FOUND)
+      if (!external) expect(await json(response)).toEqual(NOT_FOUND)
     }
   })
 })
@@ -244,7 +253,7 @@ describe.skipIf(external)('gravação do produto', () => {
 })
 
 describe('exclusão de produto com vínculo', () => {
-  it('recusa com 409 o produto com produção planejada', async () => {
+  it.skipIf(differs('409 em vez de 500'))('recusa com 409 o produto com produção planejada', async () => {
     const created = await create()
     const planned = await api.post('/api/productionSchedules', {
       productId: created.id,

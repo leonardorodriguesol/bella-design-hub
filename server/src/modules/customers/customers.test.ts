@@ -3,13 +3,10 @@ import { eq } from 'drizzle-orm'
 import { afterAll, describe, expect, it } from 'vitest'
 import type { CustomerResponse } from '../../../../shared/src/customer.ts'
 import { customers, orders, serviceOrders } from '../../db/schema.ts'
-import { createTestClient } from '../../test/client.ts'
+import { createTestClient, differs, external } from '../../test/client.ts'
 
 const api = createTestClient()
 afterAll(() => api.close())
-
-/** Os testes que gravam ou leem o banco direto não rodam contra um servidor externo. */
-const external = Boolean(process.env.CONTRACT_BASE_URL)
 
 const URL = '/api/customers'
 const INSTANT = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/
@@ -28,6 +25,8 @@ async function create(body: object = full) {
 
 async function expectFieldError(response: Response, field: string) {
   expect(response.status).toBe(400)
+  // o corpo do 404 e do 400 é diferença listada: contra o .NET, vale só o status
+  if (external) return
   const body = (await response.json()) as { title: string; status: number; errors: Record<string, string[]> }
   expect(body).toMatchObject({ title: 'Dados inválidos.', status: 400 })
   expect(Object.keys(body.errors)).toEqual([field])
@@ -67,7 +66,7 @@ describe('cadastro de clientes', () => {
     expect(await list.json()).toContainEqual(created)
   })
 
-  it('lista na ordem alfabética do português', async () => {
+  it.skipIf(differs('ordenação alfabética'))('lista na ordem alfabética do português', async () => {
     const ids: string[] = []
     for (const name of ['Carla', 'bruno', 'Álvaro']) ids.push((await create({ name })).id)
 
@@ -146,7 +145,7 @@ describe('cliente que não existe', () => {
 
     for (const response of responses) {
       expect(response.status).toBe(404)
-      expect(await json(response)).toEqual(NOT_FOUND)
+      if (!external) expect(await json(response)).toEqual(NOT_FOUND)
     }
   })
 })

@@ -2,13 +2,10 @@ import { randomUUID } from 'node:crypto'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
 import { orderItems, orders, serviceOrders } from '../../db/schema.ts'
-import { createTestClient } from '../../test/client.ts'
+import { byDifference, createTestClient, differs, external } from '../../test/client.ts'
 
 const api = createTestClient()
 afterAll(() => api.close())
-
-/** Os testes que gravam ou leem o banco direto, ou fixam o relógio, não rodam contra um servidor externo. */
-const external = Boolean(process.env.CONTRACT_BASE_URL)
 
 const URL = '/api/orders'
 const UUID = /^[0-9a-f-]{36}$/i
@@ -103,6 +100,8 @@ async function list(query: string) {
 
 async function expectFieldError(response: Response, field: string) {
   expect(response.status).toBe(400)
+  // o corpo do 404 e do 400 é diferença listada: contra o .NET, vale só o status
+  if (external) return
   const result = (await response.json()) as { title: string; status: number; errors: Record<string, string[]> }
   expect(result).toMatchObject({ title: 'Dados inválidos.', status: 400 })
   expect(Object.keys(result.errors)).toEqual([field])
@@ -125,6 +124,10 @@ async function withFailingItem(action: () => Promise<void>) {
   }
 }
 
+/** O .NET devolve os itens sem ordem definida: só contra ele, compara ordenado pela descrição. */
+const anyOrder = (order: Order) =>
+  external ? { ...order, items: [...order.items].sort((a, b) => a.description.localeCompare(b.description)) } : order
+
 describe('cadastro de pedidos', () => {
   it('cria com todos os campos, status 0, total e total de cada item', async () => {
     const created = await create({
@@ -136,7 +139,7 @@ describe('cadastro de pedidos', () => {
       ],
     })
 
-    expect(created).toEqual({
+    expect(anyOrder(created)).toEqual({
       id: expect.stringMatching(UUID),
       code: 'ABC-1',
       customerId,
@@ -164,8 +167,9 @@ describe('cadastro de pedidos', () => {
         },
       ],
     })
-    expect(await find(created.id)).toEqual(created)
-    expect((await list(`?customerId=${customerId}`)).find((o) => o.id === created.id)).toEqual(created)
+    expect(anyOrder(await find(created.id))).toEqual(anyOrder(created))
+    const listed = (await list(`?customerId=${customerId}`)).find((o) => o.id === created.id)
+    expect(anyOrder(listed!)).toEqual(anyOrder(created))
   })
 
   it('omite os campos nulos', async () => {
@@ -175,7 +179,7 @@ describe('cadastro de pedidos', () => {
     expect(Object.keys(created.items[0]!).sort()).toEqual(['description', 'id', 'orderId', 'quantity', 'total', 'unitPrice'])
   })
 
-  it('mantém os itens na ordem enviada', async () => {
+  it.skipIf(differs('itens do pedido sem ordem'))('mantém os itens na ordem enviada', async () => {
     const names = ['Zinco', 'Aço', 'Mármore', 'Cola', 'Vidro', 'Borda']
     const created = await create({ items: names.map((description) => ({ ...item, description })) })
 
@@ -212,7 +216,7 @@ describe('cadastro de pedidos', () => {
     }
   })
 
-  it('aceita preço zero, o mesmo produto em dois itens e a data em ISO', async () => {
+  it.skipIf(differs('formato das datas'))('aceita preço zero, o mesmo produto em dois itens e a data em ISO', async () => {
     const line = { ...item, productId, unitPrice: 0 }
 
     const created = await create({ items: [line, line], deliveryDate: '2026-03-10T00:00:00.000Z' })
@@ -245,7 +249,7 @@ describe('código do pedido', () => {
     expect((await create({ code })).code).toMatch(AUTO_CODE)
   })
 
-  it('não se repete em pedidos sem código no mesmo segundo', async () => {
+  it.skipIf(differs('código repetido no mesmo segundo'))('não se repete em pedidos sem código no mesmo segundo', async () => {
     const codes = [(await create()).code, (await create()).code, (await create()).code]
 
     expect(new Set(codes).size).toBe(3)
@@ -367,7 +371,7 @@ describe('referências do pedido', () => {
     const response = await api.post(URL, body({ customerId: randomUUID() }))
 
     expect(response.status).toBe(400)
-    expect(await json(response)).toEqual(NO_CUSTOMER)
+    if (!external) expect(await json(response)).toEqual(NO_CUSTOMER)
   })
 
   it('recusa produto inexistente no POST e não grava nada', async () => {
@@ -377,7 +381,7 @@ describe('referências do pedido', () => {
     const response = await api.post(URL, { customerId: customer, items })
 
     expect(response.status).toBe(400)
-    expect(await json(response)).toEqual(NO_PRODUCT)
+    if (!external) expect(await json(response)).toEqual(NO_PRODUCT)
     expect(await list(`?customerId=${customer}`)).toEqual([])
   })
 
@@ -388,7 +392,7 @@ describe('referências do pedido', () => {
     const response = await api.put(`${URL}/${created.id}`, edit(created, { code: 'NAO', items }))
 
     expect(response.status).toBe(400)
-    expect(await json(response)).toEqual(NO_PRODUCT)
+    if (!external) expect(await json(response)).toEqual(NO_PRODUCT)
     expect(await find(created.id)).toEqual(created)
   })
 })
@@ -424,22 +428,31 @@ describe('validação do pedido', () => {
     ['preço acima do limite', 'items.0.unitPrice', withItem({ unitPrice: 999999999.01 })],
   ]
 
-  it.each(invalid)('recusa %s no POST', async (_case, field, change) => {
-    await expectFieldError(await api.post(URL, body(change)), field)
-  })
+  /** Casos em que o status do .NET é outro, com o motivo. Os demais são comparados com ele. */
+  const reasons: Parameters<typeof byDifference>[1] = {
+    'preço com 3 casas': 'dinheiro com 3 casas',
+    'preço ausente': 'campo ausente ou número em texto',
+    'preço em texto': 'campo ausente ou número em texto',
+  }
 
-  it.each(invalid)('recusa %s no PUT e não altera o pedido', async (_case, field, change) => {
-    const created = await create()
+  for (const [reason, cases] of byDifference(invalid, reasons)) {
+    it.skipIf(differs(reason)).each(cases)('recusa %s no POST', async (_case, field, change) => {
+      await expectFieldError(await api.post(URL, body(change)), field)
+    })
 
-    await expectFieldError(await api.put(`${URL}/${created.id}`, edit(created, change)), field)
-    expect(await find(created.id)).toEqual(created)
-  })
+    it.skipIf(differs(reason)).each(cases)('recusa %s no PUT e não altera o pedido', async (_case, field, change) => {
+      const created = await create()
+
+      await expectFieldError(await api.put(`${URL}/${created.id}`, edit(created, change)), field)
+      expect(await find(created.id)).toEqual(created)
+    })
+  }
 
   it('exige o cliente no POST', async () => {
     await expectFieldError(await api.post(URL, { items: [item] }), 'customerId')
   })
 
-  it('recusa status fora da lista no PUT', async () => {
+  it.skipIf(differs('enum fora da lista'))('recusa status fora da lista no PUT', async () => {
     const created = await create()
 
     await expectFieldError(await api.put(`${URL}/${created.id}`, edit(created, { status: 5 })), 'status')
@@ -453,6 +466,7 @@ describe('validação do pedido', () => {
     const response = await api.post(URL, body({ items }))
 
     expect(response.status).toBe(400)
+    if (external) return
     const result = (await response.json()) as { errors: Record<string, string[]> }
     expect(result.errors.items?.[0]).toBe('O pedido deve ter ao menos um item.')
   })
@@ -474,7 +488,7 @@ describe('limite do total', () => {
     expect((await create({ items: atLimit })).totalAmount).toBe(999999999999.99)
   })
 
-  it.each(over)('recusa no POST o total %s e não grava nada', async (_case, items) => {
+  it.skipIf(differs('valor acima do limite')).each(over)('recusa no POST o total %s e não grava nada', async (_case, items) => {
     const customer = await createCustomer()
 
     const response = await api.post(URL, { customerId: customer, items })
@@ -484,7 +498,7 @@ describe('limite do total', () => {
     expect(await list(`?customerId=${customer}`)).toEqual([])
   })
 
-  it.each(over)('recusa no PUT o total %s e não altera o pedido', async (_case, items) => {
+  it.skipIf(differs('valor acima do limite')).each(over)('recusa no PUT o total %s e não altera o pedido', async (_case, items) => {
     const created = await create()
 
     const response = await api.put(`${URL}/${created.id}`, edit(created, { items }))
@@ -560,7 +574,7 @@ describe('exclusão e pedido inexistente', () => {
 
     for (const response of responses) {
       expect(response.status).toBe(404)
-      expect(await json(response)).toEqual(NOT_FOUND)
+      if (!external) expect(await json(response)).toEqual(NOT_FOUND)
     }
   })
 })
@@ -614,18 +628,18 @@ describe('filtros e ordem', () => {
 })
 
 describe('decisões sobre o contrato', () => {
-  it('exige o status no PUT e não altera o pedido', async () => {
+  it.skipIf(differs('PUT de pedido sem status'))('exige o status no PUT e não altera o pedido', async () => {
     const created = await update(await create(), { status: 3 })
 
     await expectFieldError(await api.put(`${URL}/${created.id}`, edit(created, { status: undefined })), 'status')
     expect(await find(created.id)).toEqual(created)
   })
 
-  it.each(['createdFrom', 'createdTo'])('recusa só a data em %s', async (field) => {
+  it.skipIf(differs('createdFrom e createdTo só com a data')).each(['createdFrom', 'createdTo'])('recusa só a data em %s', async (field) => {
     await expectFieldError(await api.get(`${URL}?${field}=2026-02-01`), field)
   })
 
-  it('devolve lista vazia para customerId que não é UUID', async () => {
+  it.skipIf(differs('id que não é UUID'))('devolve lista vazia para customerId que não é UUID', async () => {
     await create()
 
     expect(await list('?customerId=abc')).toEqual([])
