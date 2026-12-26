@@ -32,7 +32,7 @@ interface ServiceOrderFormProps {
   customers: Array<{ id: string; name: string }>
   orders: Array<{ id: string; code: string; customerId: string; customerName?: string }>
   defaultValues?: Partial<ServiceOrderFormValues>
-  onSubmit: (values: ServiceOrderFormValues) => Promise<void> | void
+  onSubmit: (values: ServiceOrderFormValues) => Promise<boolean | void> | void
   isSubmitting?: boolean
 }
 
@@ -87,9 +87,9 @@ export const ServiceOrderForm = ({ customers, orders, defaultValues, onSubmit, i
   }, [selectedCustomerId, selectedOrder, setValue])
 
   const handleFormSubmit = async (values: ServiceOrderFormValues) => {
-    await onSubmit(values)
+    const saved = await onSubmit(values)
 
-    if (!defaultValues) {
+    if (saved !== false && !defaultValues) {
       reset({
         customerId: '',
         orderId: '',

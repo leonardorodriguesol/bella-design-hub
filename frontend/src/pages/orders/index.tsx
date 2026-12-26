@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
 import { OrderForm, type OrderFormValues } from '../../components/orders/OrderForm'
 import { IconActionButton } from '../../components/ui/IconActionButton'
@@ -65,10 +65,13 @@ export const Orders = () => {
     return customers.filter((customer) => customer.name.toLowerCase().includes(term))
   }, [customers, customerSearch])
 
+  const feedbackTimer = useRef<number>(undefined)
+
   const showMessage = (message: string, type: 'success' | 'error' = 'success') => {
     setFeedback(message)
     setFeedbackType(type)
-    setTimeout(() => setFeedback(null), 4000)
+    window.clearTimeout(feedbackTimer.current)
+    feedbackTimer.current = window.setTimeout(() => setFeedback(null), 4000)
   }
 
   const handleSelectCustomer = (customerId?: string) => {
@@ -108,18 +111,45 @@ export const Orders = () => {
   }, [data, filters.status])
 
   const showEmptyState = !isLoading && !error && displayedOrders.length === 0
-  const totalOrders = data?.length ?? 0
-  const activeProducts = useMemo(
-    () =>
-      (products ?? [])
-        .filter((product) => product.isActive)
-        .map((product) => ({
-          id: product.id,
-          name: product.name,
-          defaultSalePrice: product.defaultSalePrice,
-        })),
-    [products],
-  )
+  // ativos, mais os inativos que o pedido em edição já usa
+  const formProducts = useMemo(() => {
+    const usedIds = new Set(editingOrder?.items.map((item) => item.productId))
+    return (products ?? [])
+      .filter((product) => product.isActive || usedIds.has(product.id))
+      .map((product) => ({
+        id: product.id,
+        name: product.name,
+        defaultSalePrice: product.defaultSalePrice,
+        isActive: product.isActive,
+      }))
+  }, [products, editingOrder])
+
+  // memorizado: um objeto novo a cada renderização reiniciaria o formulário
+  const editDefaultValues = useMemo<OrderFormValues | undefined>(() => {
+    if (!editingOrder) return undefined
+
+    return {
+      customerId: editingOrder.customerId,
+      deliveryDate: editingOrder.deliveryDate?.slice(0, 10) ?? '',
+      status: editingOrder.status,
+      items: editingOrder.items.map((item) => ({
+        productId: item.productId ?? '',
+        description: item.description,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+      })),
+    }
+  }, [editingOrder])
+
+  const closeCreateModal = () => {
+    setCreateError(null)
+    setIsCreateOpen(false)
+  }
+
+  const closeEditModal = () => {
+    setUpdateError(null)
+    setEditingOrder(null)
+  }
 
   const handleCreate = async (values: OrderFormValues) => {
     setCreateError(null)
@@ -135,16 +165,18 @@ export const Orders = () => {
         })),
       })
       showMessage('Pedido criado com sucesso!')
-      setIsCreateOpen(false)
+      closeCreateModal()
+      return true
     } catch (error) {
       const message = getHttpErrorMessage(error, 'Erro ao criar pedido.')
       setCreateError(message)
       showMessage(message, 'error')
+      return false
     }
   }
 
   const handleUpdate = async (values: OrderFormValues) => {
-    if (!editingOrder) return
+    if (!editingOrder) return false
     setUpdateError(null)
     try {
       const payload: UpdateOrderInput = {
@@ -161,11 +193,13 @@ export const Orders = () => {
 
       await update.mutateAsync({ id: editingOrder.id, payload })
       showMessage('Pedido atualizado com sucesso!')
-      setEditingOrder(null)
+      closeEditModal()
+      return true
     } catch (error) {
       const message = getHttpErrorMessage(error, 'Erro ao atualizar pedido.')
       setUpdateError(message)
       showMessage(message, 'error')
+      return false
     }
   }
 
@@ -188,7 +222,7 @@ export const Orders = () => {
               Pedidos com filtros por cliente e status para leitura rápida da operação.
             </p>
             <p className="text-xs text-brand-400">
-              {isLoading ? 'Carregando pedidos...' : `${totalOrders.toLocaleString('pt-BR')} pedido(s) no total`}
+              {isLoading ? 'Carregando pedidos...' : `${displayedOrders.length.toLocaleString('pt-BR')} pedido(s) no total`}
             </p>
           </div>
 
@@ -412,7 +446,7 @@ export const Orders = () => {
 
       {isCreateOpen && customers && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
-          <div className="w-full max-w-2xl rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
+          <div className="max-h-[calc(100vh-2rem)] w-full max-w-2xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <p className="text-xs uppercase tracking-[0.4em] text-brand-400">Novo</p>
@@ -421,7 +455,7 @@ export const Orders = () => {
               <button
                 type="button"
                 className="text-sm font-semibold text-brand-500 hover:text-brand-700"
-                onClick={() => setIsCreateOpen(false)}
+                onClick={closeCreateModal}
               >
                 Fechar
               </button>
@@ -433,14 +467,14 @@ export const Orders = () => {
               </div>
             )}
 
-            <OrderForm customers={customers} products={activeProducts} onSubmit={handleCreate} isSubmitting={create.isPending} />
+            <OrderForm customers={customers} products={formProducts} onSubmit={handleCreate} isSubmitting={create.isPending} />
           </div>
         </div>
       )}
 
       {editingOrder && customers && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
-          <div className="w-full max-w-2xl rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
+          <div className="max-h-[calc(100vh-2rem)] w-full max-w-2xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <p className="text-xs uppercase tracking-[0.4em] text-brand-400">Editar</p>
@@ -449,7 +483,7 @@ export const Orders = () => {
               <button
                 type="button"
                 className="text-sm font-semibold text-brand-500 hover:text-brand-700"
-                onClick={() => setEditingOrder(null)}
+                onClick={closeEditModal}
               >
                 Fechar
               </button>
@@ -463,18 +497,8 @@ export const Orders = () => {
 
             <OrderForm
               customers={customers}
-              defaultValues={{
-                customerId: editingOrder.customerId,
-                deliveryDate: editingOrder.deliveryDate?.slice(0, 10) ?? '',
-                status: editingOrder.status,
-                items: editingOrder.items.map((item) => ({
-                  productId: item.productId ?? '',
-                  description: item.description,
-                  quantity: item.quantity,
-                  unitPrice: item.unitPrice,
-                })),
-              }}
-              products={activeProducts}
+              defaultValues={editDefaultValues}
+              products={formProducts}
               onSubmit={handleUpdate}
               isSubmitting={update.isPending}
               showStatusField
@@ -514,26 +538,29 @@ export const Orders = () => {
                   {getOrderStatusInfo(selectedOrder).label}
                 </span>
               </div>
-              <div className="mt-4 flex flex-col gap-3">
-                {orderStatusOptions.map((status) => {
-                  const isReached =
-                    orderStatusOptions.findIndex((opt) => opt.value === status.value) <=
-                    orderStatusOptions.findIndex((opt) => opt.value === selectedOrder.status)
+              {/* pedido cancelado não tem etapas concluídas: basta o "Cancelado" acima */}
+              {selectedOrder.status !== 'Cancelled' && (
+                <div className="mt-4 flex flex-col gap-3">
+                  {orderStatusOptions.map((status) => {
+                    const isReached =
+                      orderStatusOptions.findIndex((opt) => opt.value === status.value) <=
+                      orderStatusOptions.findIndex((opt) => opt.value === selectedOrder.status)
 
-                  return (
-                    <div key={status.value} className="flex items-center gap-3">
-                      <span
-                        className={`h-3 w-3 rounded-full ${
-                          isReached ? 'bg-brand-500' : 'bg-brand-100'
-                        }`}
-                      />
-                      <span className={`text-sm ${isReached ? 'text-brand-700' : 'text-brand-300'}`}>
-                        {status.label}
-                      </span>
-                    </div>
-                  )
-                })}
-              </div>
+                    return (
+                      <div key={status.value} className="flex items-center gap-3">
+                        <span
+                          className={`h-3 w-3 rounded-full ${
+                            isReached ? 'bg-brand-500' : 'bg-brand-100'
+                          }`}
+                        />
+                        <span className={`text-sm ${isReached ? 'text-brand-700' : 'text-brand-300'}`}>
+                          {status.label}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
             </div>
 
             <div className="grid gap-4 rounded-2xl border border-brand-100 bg-white p-4 shadow-sm text-sm md:grid-cols-2">

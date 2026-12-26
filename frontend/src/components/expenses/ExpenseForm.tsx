@@ -18,7 +18,7 @@ export type ExpenseFormValues = z.infer<typeof expenseSchema>
 interface ExpenseFormProps {
   categories: { label: string; value: ExpenseCategory }[]
   defaultValues?: ExpenseFormValues
-  onSubmit: (values: ExpenseFormValues) => Promise<void> | void
+  onSubmit: (values: ExpenseFormValues) => Promise<boolean | void> | void
   isSubmitting?: boolean
 }
 
@@ -46,9 +46,9 @@ export const ExpenseForm = ({ categories, defaultValues, onSubmit, isSubmitting 
   }, [defaultValues, reset])
 
   const handleFormSubmit = async (values: ExpenseFormValues) => {
-    await onSubmit(values)
+    const saved = await onSubmit(values)
 
-    if (!defaultValues) {
+    if (saved !== false && !defaultValues) {
       reset({
         description: '',
         amount: 0,

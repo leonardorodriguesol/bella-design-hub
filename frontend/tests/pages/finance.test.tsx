@@ -1,5 +1,4 @@
-import { screen, waitFor } from '@testing-library/react'
-import userEvent from '@testing-library/user-event'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Finance } from '../../src/pages/finance'
@@ -46,7 +45,7 @@ describe('Financeiro (America/Sao_Paulo)', () => {
   it('não leva o dia 1º para janeiro e usa createdAt no pedido sem entrega', async () => {
     renderPage(<Finance />)
 
-    await userEvent.setup().selectOptions(screen.getByLabelText('Período'), '2026-0')
+    fireEvent.change(screen.getByLabelText('Período'), { target: { value: '2026-01' } })
 
     await waitFor(() => expect(card('Faturamento')).toHaveTextContent('R$ 13,00'))
     expect(card('Pedidos entregues')).toHaveTextContent('2')

@@ -9,7 +9,11 @@ import type { CreateCustomerInput } from '../../types/customer'
 
 const customerSchema = z.object({
   name: z.string().min(2, 'Informe pelo menos 2 caracteres'),
-  email: z.string().email('Email inválido').optional(),
+  // campo vazio é válido: o e-mail é opcional
+  email: z
+    .string()
+    .refine((value) => !value.trim() || z.email().safeParse(value.trim()).success, 'Email inválido')
+    .optional(),
   phone: z.string().optional(),
   address: z.string().optional(),
 })
@@ -18,7 +22,7 @@ type CustomerFormValues = z.infer<typeof customerSchema>
 
 interface CustomerFormProps {
   defaultValues?: CreateCustomerInput
-  onSubmit: (values: CreateCustomerInput) => Promise<void> | void
+  onSubmit: (values: CreateCustomerInput) => Promise<boolean | void> | void
   isSubmitting?: boolean
 }
 
@@ -52,9 +56,9 @@ export const CustomerForm = ({ defaultValues, onSubmit, isSubmitting }: Customer
       address: values.address?.trim() ? values.address.trim() : undefined,
     }
 
-    await onSubmit(payload)
-
-    reset(toFormValues(defaultValues))
+    if ((await onSubmit(payload)) !== false) {
+      reset(toFormValues(defaultValues))
+    }
   }
 
   return (

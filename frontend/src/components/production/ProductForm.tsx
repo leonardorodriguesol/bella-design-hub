@@ -7,7 +7,11 @@ import type { CreateProductInput } from '../../types/product'
 
 const partSchema = z.object({
   name: z.string().min(2, 'Informe o nome da peça'),
-  quantity: z.number().min(1, 'Quantidade mínima é 1'),
+  measurements: z.string().max(200, 'Máximo de 200 caracteres').optional(),
+  quantity: z
+    .number({ error: 'Informe um número inteiro' })
+    .int('Informe um número inteiro')
+    .min(1, 'Quantidade mínima é 1'),
 })
 
 const productSchema = z.object({
@@ -22,7 +26,7 @@ export type ProductFormValues = z.infer<typeof productSchema>
 
 interface ProductFormProps {
   defaultValues?: CreateProductInput
-  onSubmit: (values: CreateProductInput) => Promise<void> | void
+  onSubmit: (values: CreateProductInput) => Promise<boolean | void> | void
   isSubmitting?: boolean
 }
 
@@ -34,9 +38,10 @@ const mapToFormValues = (values?: CreateProductInput): ProductFormValues => ({
   parts: values?.parts?.length
     ? values.parts.map((part) => ({
         name: part.name,
+        measurements: part.measurements ?? '',
         quantity: part.quantity,
       }))
-    : [{ name: '', quantity: 1 }],
+    : [{ name: '', measurements: '', quantity: 1 }],
 })
 
 export const ProductForm = ({ defaultValues, onSubmit, isSubmitting }: ProductFormProps) => {
@@ -65,19 +70,20 @@ export const ProductForm = ({ defaultValues, onSubmit, isSubmitting }: ProductFo
       isActive: values.isActive,
       parts: values.parts.map((part) => ({
         name: part.name.trim(),
+        measurements: part.measurements?.trim() || undefined,
         quantity: part.quantity,
       })),
     }
 
-    await onSubmit(payload)
+    const saved = await onSubmit(payload)
 
-    if (!defaultValues) {
+    if (saved !== false && !defaultValues) {
       reset(mapToFormValues())
     }
   }
 
   return (
-    <form className="space-y-6" onSubmit={handleSubmit(handleFormSubmit)}>
+    <form noValidate className="space-y-6" onSubmit={handleSubmit(handleFormSubmit)}>
       <div className="space-y-4">
         <label className="text-sm text-brand-600">
           <span className="mb-1 block font-semibold text-brand-700">Nome*</span>
@@ -134,14 +140,14 @@ export const ProductForm = ({ defaultValues, onSubmit, isSubmitting }: ProductFo
           <button
             type="button"
             className="rounded-full border border-brand-200 px-3 py-1 text-xs font-semibold text-brand-600 transition hover:bg-brand-50"
-            onClick={() => append({ name: '', quantity: 1 })}
+            onClick={() => append({ name: '', measurements: '', quantity: 1 })}
           >
             + Adicionar peça
           </button>
         </div>
 
         {fields.map((field, index) => (
-          <div key={field.id} className="grid gap-3 rounded-2xl border border-brand-100 bg-brand-50/40 p-4 md:grid-cols-[1.4fr_120px_auto]">
+          <div key={field.id} className="grid gap-3 rounded-2xl border border-brand-100 bg-brand-50/40 p-4 md:grid-cols-[1.4fr_1fr_120px_auto]">
             <label className="text-sm text-brand-600">
               <span className="mb-1 block font-semibold text-brand-700">Nome</span>
               <input
@@ -151,6 +157,18 @@ export const ProductForm = ({ defaultValues, onSubmit, isSubmitting }: ProductFo
               />
               {errors.parts?.[index]?.name && (
                 <p className="text-xs text-red-600">{errors.parts[index]?.name?.message}</p>
+              )}
+            </label>
+
+            <label className="text-sm text-brand-600">
+              <span className="mb-1 block font-semibold text-brand-700">Medidas</span>
+              <input
+                className="w-full rounded-xl border border-brand-100 px-3 py-2 text-sm text-brand-700 focus:border-brand-500 focus:outline-none"
+                placeholder="Opcional"
+                {...register(`parts.${index}.measurements`)}
+              />
+              {errors.parts?.[index]?.measurements && (
+                <p className="text-xs text-red-600">{errors.parts[index]?.measurements?.message}</p>
               )}
             </label>
 

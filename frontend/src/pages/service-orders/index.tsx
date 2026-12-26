@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 
 import { ServiceOrderForm, type ServiceOrderFormValues } from '../../components/serviceOrders/ServiceOrderForm'
 import { IconActionButton } from '../../components/ui/IconActionButton'
@@ -152,10 +152,13 @@ export const ServiceOrders = () => {
     return text
   }
 
+  const feedbackTimer = useRef<number>(undefined)
+
   const showMessage = (message: string, type: 'success' | 'error' = 'success') => {
     setFeedback(message)
     setFeedbackType(type)
-    setTimeout(() => setFeedback(null), 4000)
+    window.clearTimeout(feedbackTimer.current)
+    feedbackTimer.current = window.setTimeout(() => setFeedback(null), 4000)
   }
 
   const openCreateModal = () => {
@@ -189,7 +192,7 @@ export const ServiceOrders = () => {
       const message = editingOrder ? 'Pedido não encontrado para atualizar a OS.' : 'Pedido não encontrado para gerar a OS.'
       setCreateError(message)
       showMessage(message, 'error')
-      return
+      return false
     }
 
     const payload = {
@@ -222,6 +225,7 @@ export const ServiceOrders = () => {
       }
 
       closeFormModal()
+      return true
     } catch (err) {
       const message = getHttpErrorMessage(
         err,
@@ -229,6 +233,7 @@ export const ServiceOrders = () => {
       )
       setCreateError(message)
       showMessage(message, 'error')
+      return false
     }
   }
 
@@ -441,7 +446,7 @@ export const ServiceOrders = () => {
 
         {isCreateOpen && customers && (
           <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
-            <div className="w-full max-w-2xl rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
+            <div className="max-h-[calc(100vh-2rem)] w-full max-w-2xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
               <div className="mb-4 flex items-center justify-between">
                 <div>
                   <p className="text-xs uppercase tracking-[0.4em] text-brand-400">{editingOrder ? 'Editar OS' : 'Nova OS'}</p>
@@ -611,9 +616,11 @@ export const ServiceOrders = () => {
               .print-view * {
                 visibility: visible;
               }
+              /* absoluto, e não fixo: o fixo não continua na página seguinte */
               .print-view {
-                position: fixed;
-                inset: 0;
+                position: absolute;
+                left: 0;
+                top: 0;
                 display: block;
               }
               .screen-only {
@@ -626,18 +633,42 @@ export const ServiceOrders = () => {
               padding: 12px;
               background: #fff;
               width: 100%;
-              height: 100%;
+              box-sizing: border-box;
             }
             .print-wrapper {
-              display: grid;
-              grid-template-rows: 1fr auto 1fr;
+              display: flex;
+              flex-direction: column;
               gap: 6px;
-              height: 100%;
+            }
+            /* via que não cabe no resto da página começa na próxima; se for maior que uma página, continua */
+            .print-copy,
+            .print-list-row,
+            .print-list-total,
+            .print-note,
+            .print-summary,
+            .print-signature-footer {
+              break-inside: avoid;
+            }
+            /* o total e a assinatura não vão sozinhos para outra página: levam os últimos itens */
+            .print-list-row:nth-last-child(-n + 3),
+            .print-list-body,
+            .print-list-section,
+            .print-list-total,
+            .print-note,
+            .print-summary {
+              break-after: avoid;
+            }
+            .print-list-total,
+            .print-note,
+            .print-summary,
+            .print-signature-footer {
+              break-before: avoid;
             }
             .print-copy {
               border: 2px solid #000;
               padding: 10px;
-              min-height: calc(50vh - 20px);
+              /* duas vias mais a linha de corte precisam caber em uma página */
+              min-height: calc(50vh - 32px);
               display: flex;
               flex-direction: column;
               gap: 6px;

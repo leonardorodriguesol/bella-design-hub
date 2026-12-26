@@ -17,7 +17,11 @@ export const useProductMutations = () => {
 
   const update = useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: CreateProductInput }) => productsApi.update(id, payload),
-    onSuccess: invalidateProducts,
+    // o plano traz o produto junto de cada planejamento
+    onSuccess: () => {
+      invalidateProducts()
+      queryClient.invalidateQueries({ queryKey: ['production-schedules'] })
+    },
   })
 
   const remove = useMutation({

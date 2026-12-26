@@ -2,36 +2,15 @@ import { useMemo, useState } from 'react'
 
 import { useOrders } from '../../hooks/useOrders'
 import { useExpenses } from '../../hooks/useExpenses'
-import { parseCalendarDate } from '../../lib/dates'
-
-const getMonthOptions = (count: number) => {
-  const now = new Date()
-  return Array.from({ length: count }).map((_, index) => {
-    const date = new Date(now.getFullYear(), now.getMonth() - index, 1)
-    return {
-      month: date.getMonth(),
-      year: date.getFullYear(),
-      label: date.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }),
-      value: `${date.getFullYear()}-${date.getMonth()}`,
-    }
-  })
-}
+import { getMonthRange, parseCalendarDate, todayLocal } from '../../lib/dates'
 
 export const Finance = () => {
-  const monthOptions = useMemo(() => getMonthOptions(12), [])
-  const [selectedMonth, setSelectedMonth] = useState(() => ({
-    month: new Date().getMonth(),
-    year: new Date().getFullYear(),
-  }))
+  const [selectedMonth, setSelectedMonth] = useState(() => todayLocal().slice(0, 7))
 
-  const { data: orders, isLoading: ordersLoading } = useOrders()
-  const { data: expenses, isLoading: expensesLoading } = useExpenses()
+  const { data: orders, isLoading: ordersLoading, error: ordersError } = useOrders()
+  const { data: expenses, isLoading: expensesLoading, error: expensesError } = useExpenses()
 
-  const period = useMemo(() => {
-    const start = new Date(selectedMonth.year, selectedMonth.month, 1)
-    const end = new Date(selectedMonth.year, selectedMonth.month + 1, 0)
-    return { start, end }
-  }, [selectedMonth])
+  const period = useMemo(() => getMonthRange(selectedMonth), [selectedMonth])
 
   const deliveredOrders = useMemo(() => {
     if (!orders) return []
@@ -71,7 +50,9 @@ export const Finance = () => {
   const loading = ordersLoading || expensesLoading
   const periodLabel = period.start.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
   const periodBalance = summary.totalRevenue - summary.totalExpenses
-  const hasNoData = !loading && deliveredOrders.length === 0 && filteredExpenses.length === 0
+  // o resultado depende das duas buscas: sem uma delas, nenhum valor é confiável
+  const failed = Boolean(ordersError || expensesError)
+  const hasNoData = !loading && !failed && deliveredOrders.length === 0 && filteredExpenses.length === 0
 
   return (
     <section className="mx-auto max-w-6xl space-y-6">
@@ -87,24 +68,25 @@ export const Finance = () => {
 
           <label className="w-full max-w-xs text-sm text-brand-500">
             <span className="mb-2 block font-medium text-brand-700">Período</span>
-            <select
+            <input
+              type="month"
               className="w-full rounded-xl border border-brand-100 bg-white px-4 py-2.5 text-sm text-brand-700 focus:border-brand-500 focus:outline-none"
-              value={`${selectedMonth.year}-${selectedMonth.month}`}
+              value={selectedMonth}
               onChange={(event) => {
-                const [year, month] = event.target.value.split('-').map(Number)
-                setSelectedMonth({ year, month })
+                if (event.target.value) setSelectedMonth(event.target.value)
               }}
-            >
-              {monthOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+            />
           </label>
         </div>
       </header>
 
+      {failed && (
+        <div className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-600 shadow-sm">
+          Não foi possível carregar os dados do financeiro.
+        </div>
+      )}
+
+      {!failed && (
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <article className="rounded-2xl border border-brand-100 bg-white p-5 shadow-sm">
           <p className="text-xs uppercase tracking-[0.3em] text-brand-400">Período</p>
@@ -138,6 +120,7 @@ export const Finance = () => {
           </p>
         </article>
       </div>
+      )}
 
       {hasNoData && (
         <div className="rounded-2xl border border-brand-100 bg-white px-5 py-4 text-sm text-brand-600 shadow-sm">

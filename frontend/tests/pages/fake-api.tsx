@@ -84,3 +84,25 @@ export const expense = (overrides: Record<string, unknown> = {}) => ({
   createdAt: '2026-01-10T15:00:00.000Z',
   ...overrides,
 })
+
+export const product = (overrides: Record<string, unknown> = {}) => ({
+  id: 'p1',
+  name: 'Armário',
+  defaultSalePrice: 100,
+  isActive: true,
+  createdAt: '2026-01-05T15:00:00.000Z',
+  parts: [{ id: 'pp1', productId: 'p1', name: 'Porta', quantity: 2 }],
+  ...overrides,
+})
+
+export const schedule = (overrides: Record<string, unknown> = {}) => ({
+  id: 's1',
+  productId: 'p1',
+  product: product(),
+  scheduledDate: '2026-02-10',
+  quantity: 1,
+  status: 0,
+  createdAt: '2026-01-10T15:00:00.000Z',
+  parts: [{ id: 'sp1', productionScheduleId: 's1', name: 'Porta', quantity: 2 }],
+  ...overrides,
+})

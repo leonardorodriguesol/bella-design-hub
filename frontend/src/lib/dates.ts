@@ -20,3 +20,14 @@ export const toCalendarDate = (date: Date) => {
 }
 
 export const todayLocal = () => toCalendarDate(new Date())
+
+/** Primeiro e último dia do mês `YYYY-MM`. */
+export const getMonthRange = (value: string) => {
+  const [year, month] = value.split('-').map(Number)
+  const start = new Date(2000, 0, 1)
+  // setFullYear não soma 1900 aos anos parciais que o campo emite durante a digitação
+  start.setFullYear(year, month - 1, 1)
+  const end = new Date(start)
+  end.setMonth(month, 0)
+  return { start, end }
+}
