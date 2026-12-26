@@ -1,0 +1,22 @@
+/**
+ * Datas de calendário (entrega, despesa, execução) não têm hora nem fuso.
+ * `new Date('2026-02-01')` é meia-noite em UTC, que no Brasil ainda é o dia anterior.
+ */
+export const parseCalendarDate = (value?: string | null) => {
+  const match = /^(\d{4})-(\d{2})-(\d{2})/.exec(value ?? '')
+  if (!match) return null
+  const [, year, month, day] = match.map(Number)
+  return new Date(year, month - 1, day)
+}
+
+export const formatCalendarDate = (value?: string | null) =>
+  parseCalendarDate(value)?.toLocaleDateString('pt-BR') ?? '—'
+
+/** `YYYY-MM-DD` no fuso do computador. */
+export const toCalendarDate = (date: Date) => {
+  const month = String(date.getMonth() + 1).padStart(2, '0')
+  const day = String(date.getDate()).padStart(2, '0')
+  return `${date.getFullYear()}-${month}-${day}`
+}
+
+export const todayLocal = () => toCalendarDate(new Date())

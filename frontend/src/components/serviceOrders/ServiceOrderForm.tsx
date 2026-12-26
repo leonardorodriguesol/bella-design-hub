@@ -4,6 +4,8 @@ import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import type { Resolver } from 'react-hook-form'
 import { z } from 'zod'
 
+import { todayLocal } from '../../lib/dates'
+
 const extraItemsSchema = z.array(
   z.object({
     description: z.string().min(1, 'Informe o nome do serviço'),
@@ -39,7 +41,7 @@ export const ServiceOrderForm = ({ customers, orders, defaultValues, onSubmit, i
     () => ({
       customerId: defaultValues?.customerId ?? '',
       orderId: defaultValues?.orderId ?? '',
-      scheduledDate: defaultValues?.scheduledDate ?? new Date().toISOString().slice(0, 10),
+      scheduledDate: defaultValues?.scheduledDate ?? todayLocal(),
       responsible: defaultValues?.responsible ?? '',
       notes: defaultValues?.notes ?? '',
       extraItems: defaultValues?.extraItems ?? [],
@@ -91,7 +93,7 @@ export const ServiceOrderForm = ({ customers, orders, defaultValues, onSubmit, i
       reset({
         customerId: '',
         orderId: '',
-        scheduledDate: new Date().toISOString().slice(0, 10),
+        scheduledDate: todayLocal(),
         responsible: '',
         notes: '',
         extraItems: [],

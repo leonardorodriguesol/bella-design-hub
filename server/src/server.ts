@@ -10,13 +10,15 @@ interface ServerOptions {
   migrationsDir: string
   /** 0 usa uma porta livre. */
   port: number
+  /** Origens aceitas além do próprio servidor. */
+  allowedOrigins?: string[]
 }
 
-export async function startServer({ databaseFile, migrationsDir, port }: ServerOptions) {
+export async function startServer({ databaseFile, migrationsDir, port, allowedOrigins }: ServerOptions) {
   const { sqlite, db } = openDatabase(databaseFile)
   try {
     runMigrations(db, migrationsDir)
-    const { server, port: realPort } = await listen(createApp({ db }).fetch, port)
+    const { server, port: realPort } = await listen(createApp({ db, allowedOrigins }).fetch, port)
     return {
       url: `http://${HOST}:${realPort}`,
       async close() {

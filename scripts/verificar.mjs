@@ -57,6 +57,9 @@ function missingDependencies(name, folders) {
 
 async function checkFrontend(files) {
   if (!fs.existsSync(bin('vitest'))) return [notVerified('frontend', 'dependências não instaladas; rode "npm ci" em frontend/')]
+  // os tipos das respostas vêm de shared/
+  const missing = missingDependencies('frontend', ['shared'])
+  if (missing) return [missing]
 
   const relative = files.map((file) => file.slice('frontend/'.length))
   const code = relative.filter((file) => /\.(ts|tsx)$/.test(file) && fs.existsSync(path.join(frontend, file)))
@@ -132,7 +135,7 @@ const isDocs = (file) => /\.md$/.test(file) || file === '.gitignore'
 const others = files.filter((file) => !/^(frontend|backend|shared|server|desktop)\//.test(file) && !isDocs(file))
 
 const jobs = []
-if (everything || inFrontend.length) jobs.push(checkFrontend(inFrontend))
+if (everything || inShared || inFrontend.length) jobs.push(checkFrontend(inFrontend))
 if (everything || inBackend.length) jobs.push(checkBackend())
 if (everything || inShared) jobs.push(checkShared())
 if (everything || inShared || inServer) jobs.push(checkServer())

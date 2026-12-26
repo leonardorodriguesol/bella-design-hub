@@ -4,6 +4,7 @@ import { ExpenseForm, type ExpenseFormValues } from '../../components/expenses/E
 import { IconActionButton } from '../../components/ui/IconActionButton'
 import { useExpenses } from '../../hooks/useExpenses'
 import { useExpenseMutations } from '../../hooks/useExpenseMutations'
+import { formatCalendarDate, toCalendarDate } from '../../lib/dates'
 import { getHttpErrorMessage } from '../../lib/httpClient'
 import type { Expense, ExpenseCategory } from '../../types/expense'
 
@@ -28,20 +29,6 @@ const getMonthOptions = (count: number) => {
   })
 }
 
-const formatDateInput = (value?: string | null) => {
-  if (!value) return ''
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return ''
-  return date.toISOString().slice(0, 10)
-}
-
-const normalizeDate = (value?: string) => {
-  if (!value) return undefined
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return undefined
-  return date.toISOString()
-}
-
 export const Expenses = () => {
   const monthOptions = useMemo(() => getMonthOptions(12), [])
   const [selectedMonth, setSelectedMonth] = useState(() => ({
@@ -50,8 +37,8 @@ export const Expenses = () => {
   }))
   const [selectedCategory, setSelectedCategory] = useState<ExpenseCategory | ''>('')
   const filters = useMemo(() => {
-    const startDate = new Date(Date.UTC(selectedMonth.year, selectedMonth.month, 1, 0, 0, 0, 0)).toISOString()
-    const endDate = new Date(Date.UTC(selectedMonth.year, selectedMonth.month + 1, 0, 23, 59, 59, 999)).toISOString()
+    const startDate = toCalendarDate(new Date(selectedMonth.year, selectedMonth.month, 1))
+    const endDate = toCalendarDate(new Date(selectedMonth.year, selectedMonth.month + 1, 0))
 
     return {
       startDate,
@@ -88,7 +75,7 @@ export const Expenses = () => {
         description: values.description,
         amount: values.amount,
         category: values.category as ExpenseCategory,
-        expenseDate: normalizeDate(values.expenseDate) ?? new Date().toISOString(),
+        expenseDate: values.expenseDate,
         notes: values.notes?.trim() ? values.notes.trim() : undefined,
       })
       showMessage('Despesa criada com sucesso!')
@@ -110,7 +97,7 @@ export const Expenses = () => {
           description: values.description,
           amount: values.amount,
           category: values.category as ExpenseCategory,
-          expenseDate: normalizeDate(values.expenseDate) ?? editingExpense.expenseDate,
+          expenseDate: values.expenseDate,
           notes: values.notes?.trim() ? values.notes.trim() : undefined,
         },
       })
@@ -127,7 +114,7 @@ export const Expenses = () => {
     if (!window.confirm(`Deseja remover a despesa "${expense.description}"?`)) return
     remove.mutate(expense.id, {
       onSuccess: () => showMessage('Despesa removida com sucesso!'),
-      onError: () => showMessage('Erro ao remover despesa.', 'error'),
+      onError: (err) => showMessage(getHttpErrorMessage(err, 'Erro ao remover despesa.'), 'error'),
     })
   }
 
@@ -251,7 +238,7 @@ export const Expenses = () => {
                     {categoryOptions.find((opt) => opt.value === expense.category)?.label ?? expense.category}
                   </td>
                   <td className="px-6 py-4 text-brand-600">
-                    {new Date(expense.expenseDate).toLocaleDateString('pt-BR')}
+                    {formatCalendarDate(expense.expenseDate)}
                   </td>
                   <td className="px-6 py-4 text-brand-500">{expense.notes ? expense.notes : '—'}</td>
                   <td className="px-6 py-4 text-right text-brand-700">
@@ -361,7 +348,7 @@ export const Expenses = () => {
                 description: editingExpense.description,
                 amount: editingExpense.amount,
                 category: editingExpense.category,
-                expenseDate: formatDateInput(editingExpense.expenseDate),
+                expenseDate: editingExpense.expenseDate.slice(0, 10),
                 notes: editingExpense.notes ?? '',
               }}
               onSubmit={handleUpdate}

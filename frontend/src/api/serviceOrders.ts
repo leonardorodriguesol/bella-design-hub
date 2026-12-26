@@ -1,3 +1,4 @@
+import type { ServiceOrderResponse } from '../../../shared/src/service-order.ts'
 import { httpClient } from '../lib/httpClient'
 import type {
   CreateServiceOrderInput,
@@ -21,14 +22,12 @@ const statusNumberMap: Record<ServiceOrderStatus, number> = {
   Cancelled: 3,
 }
 
-type ServiceOrderApiResponse = Omit<ServiceOrder, 'status'> & { status: ServiceOrderStatus | number }
-
 const normalizeStatus = (status: ServiceOrderStatus | number): ServiceOrderStatus => {
   if (typeof status === 'string') return status
   return statusMap[status] ?? 'Scheduled'
 }
 
-const mapServiceOrder = (serviceOrder: ServiceOrderApiResponse): ServiceOrder => ({
+const mapServiceOrder = (serviceOrder: ServiceOrderResponse): ServiceOrder => ({
   ...serviceOrder,
   status: normalizeStatus(serviceOrder.status),
   order: serviceOrder.order
@@ -54,19 +53,19 @@ export const serviceOrdersApi = {
     scheduledFrom?: string
     scheduledTo?: string
   }) => {
-    const { data } = await httpClient.get<ServiceOrderApiResponse[]>('/api/serviceOrders', { params })
+    const { data } = await httpClient.get<ServiceOrderResponse[]>('/api/serviceOrders', { params })
     return data.map(mapServiceOrder)
   },
   get: async (id: string) => {
-    const { data } = await httpClient.get<ServiceOrderApiResponse>(`/api/serviceOrders/${id}`)
+    const { data } = await httpClient.get<ServiceOrderResponse>(`/api/serviceOrders/${id}`)
     return mapServiceOrder(data)
   },
   create: async (payload: CreateServiceOrderInput) => {
-    const { data } = await httpClient.post<ServiceOrderApiResponse>('/api/serviceOrders', payload)
+    const { data } = await httpClient.post<ServiceOrderResponse>('/api/serviceOrders', payload)
     return mapServiceOrder(data)
   },
   update: async (id: string, payload: UpdateServiceOrderInput) => {
-    const { data } = await httpClient.put<ServiceOrderApiResponse>(`/api/serviceOrders/${id}`, payload)
+    const { data } = await httpClient.put<ServiceOrderResponse>(`/api/serviceOrders/${id}`, payload)
     return mapServiceOrder(data)
   },
   remove: async (id: string) => {
@@ -77,7 +76,7 @@ export const serviceOrdersApi = {
     const serialized = {
       status: typeof payload.status === 'string' ? statusNumberMap[payload.status] : payload.status,
     }
-    const { data } = await httpClient.patch<ServiceOrderApiResponse>(`/api/serviceOrders/${id}/status`, serialized)
+    const { data } = await httpClient.patch<ServiceOrderResponse>(`/api/serviceOrders/${id}/status`, serialized)
     return mapServiceOrder(data)
   },
 }

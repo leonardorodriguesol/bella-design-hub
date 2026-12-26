@@ -1,7 +1,6 @@
+import type { OrderResponse } from '../../../shared/src/order.ts'
 import { httpClient } from '../lib/httpClient'
 import type { CreateOrderInput, Order, OrderStatus, UpdateOrderInput } from '../types/order'
-
-type OrderApiResponse = Omit<Order, 'status'> & { status: OrderStatus | number }
 
 const statusMap: Record<number, OrderStatus> = {
   0: 'Pending',
@@ -24,7 +23,7 @@ const normalizeStatus = (status: OrderStatus | number): OrderStatus => {
   return statusMap[status] ?? 'Pending'
 }
 
-const mapOrder = (order: OrderApiResponse): Order => ({
+const mapOrder = (order: OrderResponse): Order => ({
   ...order,
   status: normalizeStatus(order.status),
 })
@@ -36,15 +35,15 @@ export const ordersApi = {
     createdFrom?: string
     createdTo?: string
   }) => {
-    const { data } = await httpClient.get<OrderApiResponse[]>('/api/orders', { params })
+    const { data } = await httpClient.get<OrderResponse[]>('/api/orders', { params })
     return data.map(mapOrder)
   },
   get: async (id: string) => {
-    const { data } = await httpClient.get<OrderApiResponse>(`/api/orders/${id}`)
+    const { data } = await httpClient.get<OrderResponse>(`/api/orders/${id}`)
     return mapOrder(data)
   },
   create: async (payload: CreateOrderInput) => {
-    const { data } = await httpClient.post<OrderApiResponse>('/api/orders', payload)
+    const { data } = await httpClient.post<OrderResponse>('/api/orders', payload)
     return mapOrder(data)
   },
   update: async (id: string, payload: UpdateOrderInput) => {
@@ -52,7 +51,7 @@ export const ordersApi = {
       ...payload,
       status: typeof payload.status === 'string' ? statusNumberMap[payload.status] : payload.status,
     }
-    const { data } = await httpClient.put<OrderApiResponse>(`/api/orders/${id}`, serializedPayload)
+    const { data } = await httpClient.put<OrderResponse>(`/api/orders/${id}`, serializedPayload)
     return mapOrder(data)
   },
   remove: async (id: string) => {

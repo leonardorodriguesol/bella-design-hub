@@ -6,6 +6,7 @@ import { useOrders } from '../../hooks/useOrders'
 import { useCustomers } from '../../hooks/useCustomers'
 import { useOrderMutations } from '../../hooks/useOrderMutations'
 import { useProducts } from '../../hooks/useProducts'
+import { formatCalendarDate, todayLocal } from '../../lib/dates'
 import { getHttpErrorMessage } from '../../lib/httpClient'
 import type { Order, OrderStatus, UpdateOrderInput } from '../../types/order'
 
@@ -79,24 +80,10 @@ export const Orders = () => {
     ? customerMap[filters.customerId] ?? 'Cliente selecionado'
     : 'Todos'
 
-  const normalizeDate = (value?: string) => {
-    if (!value) return undefined
-    const date = new Date(value)
-    if (Number.isNaN(date.getTime())) return undefined
-    return date.toISOString()
-  }
-
-  const formatDateForInput = (value?: string | null) => {
-    if (!value) return ''
-    const date = new Date(value)
-    if (Number.isNaN(date.getTime())) return ''
-    return date.toISOString().slice(0, 10)
-  }
-
   const isOrderOverdue = (order: Order) => {
-    if (!order.deliveryDate || order.status === 'Delivered') return false
-    const deliveryDate = new Date(order.deliveryDate)
-    return deliveryDate.getTime() < new Date().getTime()
+    if (!order.deliveryDate || order.status === 'Delivered' || order.status === 'Cancelled') return false
+    // só no dia seguinte à entrega
+    return order.deliveryDate.slice(0, 10) < todayLocal()
   }
 
   const getOrderStatusInfo = (order: Order) => {
@@ -139,7 +126,7 @@ export const Orders = () => {
     try {
       await create.mutateAsync({
         customerId: values.customerId,
-        deliveryDate: normalizeDate(values.deliveryDate?.trim()),
+        deliveryDate: values.deliveryDate?.trim() || undefined,
         items: values.items.map((item) => ({
           productId: item.productId?.trim() ? item.productId : undefined,
           description: item.description,
@@ -162,7 +149,7 @@ export const Orders = () => {
     try {
       const payload: UpdateOrderInput = {
         customerId: values.customerId,
-        deliveryDate: normalizeDate(values.deliveryDate?.trim()),
+        deliveryDate: values.deliveryDate?.trim() || undefined,
         status: (values.status as OrderStatus) ?? 'Pending',
         items: values.items.map((item) => ({
           productId: item.productId?.trim() ? item.productId : undefined,
@@ -186,7 +173,7 @@ export const Orders = () => {
     if (!window.confirm(`Deseja excluir o pedido ${order.code}?`)) return
     remove.mutate(order.id, {
       onSuccess: () => showMessage('Pedido removido com sucesso!'),
-      onError: () => showMessage('Erro ao remover pedido.', 'error'),
+      onError: (err) => showMessage(getHttpErrorMessage(err, 'Erro ao remover pedido.'), 'error'),
     })
   }
 
@@ -351,7 +338,6 @@ export const Orders = () => {
 
             {!isLoading && !error &&
               displayedOrders.map((order) => {
-                const deliveryDate = order.deliveryDate ? new Date(order.deliveryDate) : null
                 const statusInfo = getOrderStatusInfo(order)
 
                 return (
@@ -366,7 +352,7 @@ export const Orders = () => {
                       {new Date(order.createdAt).toLocaleDateString('pt-BR')}
                     </td>
                     <td className="px-6 py-4 text-brand-600">
-                      {deliveryDate ? deliveryDate.toLocaleDateString('pt-BR') : '—'}
+                      {formatCalendarDate(order.deliveryDate)}
                     </td>
                     <td className="px-6 py-4 text-right text-sm">
                       <div className="flex justify-end gap-2">
@@ -479,7 +465,7 @@ export const Orders = () => {
               customers={customers}
               defaultValues={{
                 customerId: editingOrder.customerId,
-                deliveryDate: formatDateForInput(editingOrder.deliveryDate),
+                deliveryDate: editingOrder.deliveryDate?.slice(0, 10) ?? '',
                 status: editingOrder.status,
                 items: editingOrder.items.map((item) => ({
                   productId: item.productId ?? '',
@@ -558,9 +544,7 @@ export const Orders = () => {
               <div>
                 <p className="text-brand-400">Entrega prevista</p>
                 <p className="text-brand-700">
-                  {selectedOrder.deliveryDate
-                    ? new Date(selectedOrder.deliveryDate).toLocaleDateString('pt-BR')
-                    : '—'}
+                  {formatCalendarDate(selectedOrder.deliveryDate)}
                 </p>
               </div>
               <div>

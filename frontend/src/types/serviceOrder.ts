@@ -7,6 +7,7 @@ export interface ServiceOrderItem {
   description: string
   quantity: number
   unitPrice: number
+  isExtra: boolean
 }
 
 export interface ServiceOrder {

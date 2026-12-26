@@ -6,6 +6,7 @@ import { useCustomers } from '../../hooks/useCustomers'
 import { useOrders } from '../../hooks/useOrders'
 import { useServiceOrderMutations } from '../../hooks/useServiceOrderMutations'
 import { useServiceOrders } from '../../hooks/useServiceOrders'
+import { formatCalendarDate } from '../../lib/dates'
 import { getHttpErrorMessage } from '../../lib/httpClient'
 import type { Customer } from '../../types/customer'
 import type { Order } from '../../types/order'
@@ -28,24 +29,11 @@ const formatCurrency = (value: number) =>
     currency: 'BRL',
   })
 
-const parseDate = (value?: string | null) => {
-  if (!value) return null
-  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value
-  const parsed = new Date(normalized)
-  return Number.isNaN(parsed.getTime()) ? null : parsed
-}
-
-const formatDate = (value?: string | null) => {
-  const parsed = parseDate(value)
-  if (!parsed) return '—'
-  return parsed.toLocaleDateString('pt-BR')
-}
-
 const getPrintableProductItems = (serviceOrder: ServiceOrder | null, orderMap: Map<string, Order>): PrintableItem[] => {
   if (!serviceOrder) return []
   const serviceOrderProductItems =
     serviceOrder.items
-      ?.filter((item) => item.orderItemId)
+      ?.filter((item) => !item.isExtra)
       .map((item) => ({
         id: item.id,
         description: item.description,
@@ -70,7 +58,7 @@ const getPrintableAdditionalItems = (serviceOrder: ServiceOrder | null): Printab
   if (!serviceOrder) return []
   return (
     serviceOrder.items
-      ?.filter((item) => !item.orderItemId)
+      ?.filter((item) => item.isExtra)
       .map((item) => ({
       id: item.id,
       description: item.description,
@@ -278,7 +266,7 @@ export const ServiceOrders = () => {
       responsible: editingOrder.responsible ?? '',
       notes: editingOrder.notes ?? '',
       extraItems: editingOrder.items
-        .filter((item) => !item.orderItemId)
+        .filter((item) => item.isExtra)
         .map((item) => ({
           description: item.description,
           quantity: item.quantity,
@@ -372,7 +360,7 @@ export const ServiceOrders = () => {
                     <tr key={serviceOrder.id} className="border-t border-brand-100">
                       <td className="px-6 py-4 text-sm font-semibold text-brand-800">{serviceOrder.order?.code ?? '—'}</td>
                       <td className="px-6 py-4 text-brand-600">{customerMap[serviceOrder.customerId] ?? '—'}</td>
-                      <td className="px-6 py-4 text-brand-600">{formatDate(serviceOrder.scheduledDate)}</td>
+                      <td className="px-6 py-4 text-brand-600">{formatCalendarDate(serviceOrder.scheduledDate)}</td>
                       <td className="px-6 py-4 text-brand-600">{serviceOrder.responsible ?? 'Não informado'}</td>
                       <td className="px-6 py-4 text-right text-sm">
                         <div className="flex justify-end gap-2 flex-wrap">
@@ -569,7 +557,7 @@ export const ServiceOrders = () => {
             <div className="grid gap-4 rounded-2xl border border-brand-100 bg-white p-4 shadow-sm text-sm">
               <div>
                 <p className="text-brand-400">Data programada</p>
-                <p className="text-brand-700">{formatDate(selectedOrder.scheduledDate)}</p>
+                <p className="text-brand-700">{formatCalendarDate(selectedOrder.scheduledDate)}</p>
               </div>
               <div>
                 <p className="text-brand-400">Responsável</p>
@@ -898,7 +886,7 @@ export const ServiceOrders = () => {
                         </div>
                         <div className="print-client-item">
                           <span className="print-client-label">Data programada</span>
-                          <span className="print-client-value">{formatDate(orderForPrint.scheduledDate)}</span>
+                          <span className="print-client-value">{formatCalendarDate(orderForPrint.scheduledDate)}</span>
                         </div>
                         <div className="print-client-item">
                           <span className="print-client-label">Responsável</span>

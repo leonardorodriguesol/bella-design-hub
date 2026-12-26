@@ -4,6 +4,7 @@ import { CustomerForm } from '../../components/customers/CustomerForm'
 import { IconActionButton } from '../../components/ui/IconActionButton'
 import { useCustomerMutations } from '../../hooks/useCustomerMutations'
 import { useCustomers } from '../../hooks/useCustomers'
+import { getHttpErrorMessage } from '../../lib/httpClient'
 import type { Customer } from '../../types/customer'
 import type { CreateCustomerInput } from '../../types/customer'
 
@@ -60,7 +61,7 @@ export const Customers = () => {
 
     remove.mutate(customer.id, {
       onSuccess: () => showMessage('Cliente removido com sucesso!'),
-      onError: () => showMessage('Erro ao remover cliente.', 'error'),
+      onError: (err) => showMessage(getHttpErrorMessage(err, 'Erro ao remover cliente.'), 'error'),
     })
   }
 

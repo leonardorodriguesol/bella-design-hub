@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 
 import { useOrders } from '../../hooks/useOrders'
 import { useExpenses } from '../../hooks/useExpenses'
+import { parseCalendarDate } from '../../lib/dates'
 
 const getMonthOptions = (count: number) => {
   const now = new Date()
@@ -36,7 +37,7 @@ export const Finance = () => {
     if (!orders) return []
     return orders.filter((order) => {
       if (order.status !== 'Delivered') return false
-      const accountingDate = new Date(order.deliveryDate ?? order.createdAt)
+      const accountingDate = parseCalendarDate(order.deliveryDate) ?? new Date(order.createdAt)
       if (Number.isNaN(accountingDate.getTime())) return false
       if (accountingDate < period.start) return false
       const endOfDay = new Date(period.end)
@@ -49,7 +50,8 @@ export const Finance = () => {
   const filteredExpenses = useMemo(() => {
     if (!expenses) return []
     return expenses.filter((expense) => {
-      const expenseDate = new Date(expense.expenseDate)
+      const expenseDate = parseCalendarDate(expense.expenseDate)
+      if (!expenseDate) return false
       if (expenseDate < period.start) return false
       const endOfDay = new Date(period.end)
       endOfDay.setHours(23, 59, 59, 999)

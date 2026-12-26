@@ -1,7 +1,6 @@
+import type { ExpenseResponse } from '../../../shared/src/expense.ts'
 import { httpClient } from '../lib/httpClient'
 import type { CreateExpenseInput, Expense, ExpenseCategory, UpdateExpenseInput } from '../types/expense'
-
-type ExpenseApiResponse = Omit<Expense, 'category'> & { category: ExpenseCategory | number }
 
 const categoryMap: Record<number, ExpenseCategory> = {
   0: 'Materials',
@@ -24,7 +23,7 @@ const normalizeCategory = (category: ExpenseCategory | number): ExpenseCategory 
   return categoryMap[category] ?? 'Other'
 }
 
-const mapExpense = (expense: ExpenseApiResponse): Expense => ({
+const mapExpense = (expense: ExpenseResponse): Expense => ({
   ...expense,
   category: normalizeCategory(expense.category),
 })
@@ -39,11 +38,11 @@ export const expensesApi = {
       ? { ...params, category: categoryNumberMap[params.category] }
       : params
 
-    const { data } = await httpClient.get<ExpenseApiResponse[]>('/api/expenses', { params: serializedParams })
+    const { data } = await httpClient.get<ExpenseResponse[]>('/api/expenses', { params: serializedParams })
     return data.map(mapExpense)
   },
   get: async (id: string) => {
-    const { data } = await httpClient.get<ExpenseApiResponse>(`/api/expenses/${id}`)
+    const { data } = await httpClient.get<ExpenseResponse>(`/api/expenses/${id}`)
     return mapExpense(data)
   },
   create: async (payload: CreateExpenseInput) => {
@@ -52,7 +51,7 @@ export const expensesApi = {
       category:
         typeof payload.category === 'string' ? categoryNumberMap[payload.category] : payload.category,
     }
-    const { data } = await httpClient.post<ExpenseApiResponse>('/api/expenses', serializedPayload)
+    const { data } = await httpClient.post<ExpenseResponse>('/api/expenses', serializedPayload)
     return mapExpense(data)
   },
   update: async (id: string, payload: UpdateExpenseInput) => {
@@ -61,7 +60,7 @@ export const expensesApi = {
       category:
         typeof payload.category === 'string' ? categoryNumberMap[payload.category] : payload.category,
     }
-    const { data } = await httpClient.put<ExpenseApiResponse>(`/api/expenses/${id}`, serializedPayload)
+    const { data } = await httpClient.put<ExpenseResponse>(`/api/expenses/${id}`, serializedPayload)
     return mapExpense(data)
   },
   remove: async (id: string) => {

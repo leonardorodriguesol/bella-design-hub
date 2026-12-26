@@ -165,7 +165,7 @@ export const Production = () => {
     if (!window.confirm('Deseja cancelar este planejamento?')) return
     removeSchedule.mutate(schedule.id, {
       onSuccess: () => showMessage('Planejamento removido!'),
-      onError: () => showMessage('Erro ao remover planejamento.', 'error'),
+      onError: (err) => showMessage(getHttpErrorMessage(err, 'Erro ao remover planejamento.'), 'error'),
     })
   }
 
@@ -180,7 +180,7 @@ export const Production = () => {
     if (!window.confirm(`Remover o produto "${product.name}"?`)) return
     removeProduct.mutate(product.id, {
       onSuccess: () => showMessage('Produto removido!'),
-      onError: () => showMessage('Erro ao remover produto.', 'error'),
+      onError: (err) => showMessage(getHttpErrorMessage(err, 'Erro ao remover produto.'), 'error'),
     })
   }
 

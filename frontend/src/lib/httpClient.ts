@@ -1,6 +1,6 @@
 import axios, { isAxiosError } from 'axios'
 
-const baseURL = import.meta.env.VITE_API_BASE_URL ?? 'http://localhost:8080'
+const baseURL = import.meta.env.VITE_API_BASE_URL ?? ''
 const backendUnavailableMessage =
   'Não foi possível acessar o backend. Certifique-se de que a API está em execução.'
 

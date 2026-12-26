@@ -1,3 +1,4 @@
+import type { ProductionScheduleResponse } from '../../../shared/src/production.ts'
 import { httpClient } from '../lib/httpClient'
 import type {
   CreateProductInput,
@@ -41,8 +42,6 @@ const statusNumberMap: Record<ProductionStatus, number> = {
   Cancelled: 3,
 }
 
-type ProductionScheduleApiResponse = Omit<ProductionSchedule, 'status'> & { status: number | string }
-
 const parseStatus = (status: number | string): ProductionStatus => {
   if (typeof status === 'number') {
     return statusMap[status] ?? 'Planned'
@@ -55,29 +54,29 @@ const parseStatus = (status: number | string): ProductionStatus => {
   return 'Planned'
 }
 
-const mapSchedule = (schedule: ProductionScheduleApiResponse): ProductionSchedule => ({
+const mapSchedule = (schedule: ProductionScheduleResponse): ProductionSchedule => ({
   ...schedule,
   status: parseStatus(schedule.status),
 })
 
 export const productionSchedulesApi = {
   list: async (params?: { scheduledDate?: string; startDate?: string; endDate?: string; status?: string }) => {
-    const { data } = await httpClient.get<ProductionScheduleApiResponse[]>('/api/productionSchedules', { params })
+    const { data } = await httpClient.get<ProductionScheduleResponse[]>('/api/productionSchedules', { params })
     return data.map(mapSchedule)
   },
   get: async (id: string) => {
-    const { data } = await httpClient.get<ProductionScheduleApiResponse>(`/api/productionSchedules/${id}`)
+    const { data } = await httpClient.get<ProductionScheduleResponse>(`/api/productionSchedules/${id}`)
     return mapSchedule(data)
   },
   create: async (payload: CreateProductionScheduleInput) => {
-    const { data } = await httpClient.post<ProductionScheduleApiResponse>('/api/productionSchedules', payload)
+    const { data } = await httpClient.post<ProductionScheduleResponse>('/api/productionSchedules', payload)
     return mapSchedule(data)
   },
   updateStatus: async (id: string, payload: UpdateProductionStatusInput) => {
     const serialized = {
       status: typeof payload.status === 'string' ? statusNumberMap[payload.status] : payload.status,
     }
-    const { data } = await httpClient.patch<ProductionScheduleApiResponse>(
+    const { data } = await httpClient.patch<ProductionScheduleResponse>(
       `/api/productionSchedules/${id}/status`,
       serialized,
     )
