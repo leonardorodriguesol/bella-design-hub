@@ -146,6 +146,8 @@ export const serviceOrderItems = sqliteTable(
       .notNull()
       .references(() => serviceOrders.id, { onDelete: 'cascade' }),
     orderItemId: text('order_item_id').references(() => orderItems.id, { onDelete: 'set null' }),
+    /** Avulso, que não veio do pedido. Continua assim se o vínculo se perder. */
+    isExtra: integer('is_extra', { mode: 'boolean' }).notNull().default(false),
     description: text('description').notNull(),
     quantity: integer('quantity').notNull(),
     unitPriceCents: integer('unit_price_cents').notNull(),

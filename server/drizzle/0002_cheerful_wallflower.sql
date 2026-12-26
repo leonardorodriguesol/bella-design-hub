@@ -1,0 +1,1 @@
+ALTER TABLE `service_order_items` ADD `is_extra` integer DEFAULT false NOT NULL;
