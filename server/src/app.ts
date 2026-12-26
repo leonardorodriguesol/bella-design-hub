@@ -3,6 +3,8 @@ import { Hono } from 'hono'
 import type { Db } from './db/client.ts'
 import { handleError } from './lib/errors.ts'
 import { localOnly } from './lib/local-only.ts'
+import { customerRoutes } from './modules/customers/customers.routes.ts'
+import { expenseRoutes } from './modules/expenses/expenses.routes.ts'
 
 interface AppOptions {
   db: Db
@@ -20,6 +22,9 @@ export function createApp({ db, allowedOrigins = [] }: AppOptions) {
     db.get(sql`select 1`)
     return c.text('Healthy')
   })
+
+  app.route('/api/customers', customerRoutes(db))
+  app.route('/api/expenses', expenseRoutes(db))
 
   return app
 }

@@ -39,3 +39,15 @@ export function requiredTextSchema(max: number, requiredMessage = 'Campo obrigat
     .max(max, `Use no máximo ${max} caracteres.`)
     .refine((value) => value.trim().length > 0, requiredMessage)
 }
+
+/** Filtro da URL: aceita o nome do enum, sem diferenciar maiúsculas, ou o número. */
+export function enumFilterSchema<T extends number>(values: Record<string, T>, invalidMessage: string) {
+  return z.string().transform((value, context) => {
+    const entry = Object.entries(values).find(
+      ([name, number]) => name.toLowerCase() === value.toLowerCase() || String(number) === value,
+    )
+    if (entry) return entry[1]
+    context.addIssue({ code: 'custom', message: invalidMessage })
+    return z.NEVER
+  })
+}
