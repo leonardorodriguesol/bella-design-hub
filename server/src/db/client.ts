@@ -12,8 +12,37 @@ export type Db = BaseSQLiteDatabase<'sync', Database.RunResult, typeof schema>
 export function openDatabase(file: string) {
   fs.mkdirSync(path.dirname(file), { recursive: true })
   const sqlite = new Database(file)
-  sqlite.pragma('foreign_keys = ON')
+  try {
+    sqlite.pragma('foreign_keys = ON')
+  } catch (error) {
+    sqlite.close()
+    throw asCorruptDatabase(error)
+  }
   return { sqlite, db: drizzle(sqlite, { schema }) }
+}
+
+export class CorruptDatabaseError extends Error {
+  constructor(cause?: unknown) {
+    super('O banco de dados está danificado.', { cause })
+    this.name = 'CorruptDatabaseError'
+  }
+}
+
+/** Recusa um banco danificado antes de migrar ou gravar nele. */
+export function checkIntegrity(sqlite: Database.Database) {
+  let result: unknown
+  try {
+    result = sqlite.pragma('quick_check(1)', { simple: true })
+  } catch (error) {
+    throw asCorruptDatabase(error)
+  }
+  if (result !== 'ok') throw new CorruptDatabaseError()
+}
+
+/** Banco em uso ou sem permissão continua com o erro original. */
+function asCorruptDatabase(error: unknown) {
+  const code = error instanceof Error && 'code' in error ? String(error.code) : ''
+  return /^SQLITE_(NOTADB|CORRUPT)/.test(code) ? new CorruptDatabaseError(error) : error
 }
 
 /**

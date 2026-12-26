@@ -1,9 +1,19 @@
-// Junta a janela e o servidor em um arquivo só, em desktop/dist/.
+// Gera o React em frontend/dist/ e junta a janela e o servidor em um arquivo só, em desktop/dist/.
+import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { build } from 'esbuild'
 
 const desktop = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const frontend = path.join(desktop, '..', 'frontend')
+
+// o programa fala com o próprio servidor: um endereço de .env.local não pode ir no pacote
+const vite = spawnSync(process.execPath, [path.join(frontend, 'node_modules', 'vite', 'bin', 'vite.js'), 'build'], {
+  cwd: frontend,
+  env: { ...process.env, VITE_API_BASE_URL: '' },
+  stdio: 'inherit',
+})
+if (vite.status !== 0) process.exit(1)
 
 await build({
   absWorkingDir: desktop,

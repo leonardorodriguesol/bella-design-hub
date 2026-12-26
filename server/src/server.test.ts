@@ -4,7 +4,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { openDatabase } from './db/client.ts'
+import { CorruptDatabaseError, openDatabase } from './db/client.ts'
 import { customers } from './db/schema.ts'
 import { startServer } from './server.ts'
 
@@ -85,5 +85,43 @@ describe('startServer', () => {
     const reopened = openDatabase(databaseFile)
     expect(reopened.db.select().from(customers).all().map((customer) => customer.name)).toEqual(['Ana'])
     reopened.sqlite.close()
+  })
+
+  it('serve o React de webDir', async () => {
+    const webDir = path.join(folder, 'web')
+    fs.mkdirSync(webDir)
+    fs.writeFileSync(path.join(webDir, 'index.html'), '<title>Bella</title>')
+    const server = await startServer({ databaseFile, migrationsDir, port: 0, webDir })
+
+    try {
+      expect(await (await fetch(`${server.url}/orders`)).text()).toBe('<title>Bella</title>')
+    } finally {
+      await server.close()
+    }
+  })
+
+  /** Grava um banco com dados suficientes para ter várias páginas. */
+  async function createFilledDatabase() {
+    await (await start()).close()
+    const { sqlite, db } = openDatabase(databaseFile)
+    for (let index = 0; index < 200; index++) {
+      const name = `Cliente ${index} ${'x'.repeat(100)}`
+      db.insert(customers).values({ id: crypto.randomUUID(), name, createdAt: new Date().toISOString() }).run()
+    }
+    sqlite.close()
+  }
+
+  it.each([
+    ['não é um banco', () => Buffer.from('isto não é um banco de dados '.repeat(200))],
+    ['foi cortado', (content: Buffer) => content.subarray(0, content.length / 2)],
+    ['tem uma página estragada', (content: Buffer) => Buffer.from(content).fill(0xab, 4096 * 2, 4096 * 6)],
+  ])('recusa o banco que %s, sem alterar o arquivo', async (_, damage) => {
+    await createFilledDatabase()
+    const damaged = damage(fs.readFileSync(databaseFile))
+    fs.writeFileSync(databaseFile, damaged)
+
+    await expect(start()).rejects.toThrow(CorruptDatabaseError)
+
+    expect(fs.readFileSync(databaseFile).equals(damaged)).toBe(true)
   })
 })

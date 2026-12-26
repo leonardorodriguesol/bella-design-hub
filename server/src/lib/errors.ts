@@ -1,4 +1,5 @@
 import type { Context } from 'hono'
+import { describeError, type Log } from './log.ts'
 
 /** Erro esperado: a mensagem vai para o usuário. */
 export class AppError extends Error {
@@ -38,11 +39,11 @@ export class ValidationError extends Error {
   }
 }
 
-export function handleError(error: Error, c: Context) {
+export const errorHandler = (log: Log) => (error: Error, c: Context) => {
   if (error instanceof ValidationError) {
     return c.json({ title: error.message, status: 400, errors: error.errors }, 400)
   }
   if (error instanceof AppError) return c.json({ message: error.message }, error.status)
-  console.error(error)
+  log(`${c.req.method} ${c.req.path}\n${describeError(error)}`)
   return c.json({ message: 'Ocorreu um erro interno.' }, 500)
 }

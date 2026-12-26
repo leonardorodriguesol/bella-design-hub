@@ -142,7 +142,11 @@ if (everything || inShared || inServer) jobs.push(checkServer())
 if (everything || inShared || inServer || inDesktop) jobs.push(checkDesktop(inDesktop))
 const results = (await Promise.all(jobs)).flat()
 // o pacote só é gerado depois de tudo conferido
-if (everything && !missingDependencies('desktop', ['shared', 'server', 'desktop'])) results.push(...(await packageDesktop()))
+if (everything && !missingDependencies('desktop', ['shared', 'server', 'desktop'])) {
+  // o pacote leva o build do React
+  const missing = missingDependencies('desktop: pacote', ['frontend'])
+  results.push(...(missing ? [missing] : await packageDesktop()))
+}
 if (others.length) results.push(notVerified('outros arquivos', `sem verificação automática: ${others.join(', ')}`))
 
 if (!results.length) console.log('Nada para verificar.')

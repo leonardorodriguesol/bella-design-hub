@@ -13,6 +13,8 @@ files:
 extraResources:
   - from: ../server/drizzle
     to: drizzle
+  - from: ../frontend/dist
+    to: web
 asarUnpack:
   - node_modules/better-sqlite3/**
 # o better-sqlite3 já traz o binário pronto (Node-API); não há o que compilar
@@ -24,4 +26,9 @@ win:
 nsis:
   oneClick: true
   perMachine: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Bella Design Hub
+  # os dados em %APPDATA% ficam ao desinstalar e ao atualizar
+  deleteAppDataOnUninstall: false
   artifactName: Bella-Design-Hub-Setup-${version}.${ext}
