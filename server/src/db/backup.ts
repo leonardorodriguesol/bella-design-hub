@@ -150,6 +150,12 @@ function readBackup(backupFile: string, migrationsDir: string) {
 }
 
 function checkOrigin(sqlite: Database.Database, migrationsDir: string) {
+  // antes de tudo, para um gatilho nunca rodar no ensaio da migração.
+  // O sistema não usa gatilhos nem views: se uma migração criar algum, esta conferência muda junto.
+  // Vale o que é permitido: em um arquivo adulterado, o SQLite executa também o gatilho de tipo 'TRIGGER'
+  if (sqlite.prepare("select 1 from sqlite_master where type is null or type not in ('table', 'index') limit 1").get()) {
+    throw new InvalidBackupError('O backup tem comandos que não são do Bella Design Hub e não pode ser restaurado.')
+  }
   const known = knownVersions(migrationsDir)
   const applied = appliedVersions(sqlite)
   if (applied.some((version) => version > Math.max(...known))) {

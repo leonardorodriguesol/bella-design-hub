@@ -18,5 +18,6 @@ paths:
 - Datas de calendário em `YYYY-MM-DD`; instantes em ISO UTC.
 - 404 `{ "message": "<Recurso> não encontrado." }`, também para id que não é UUID. 400 de regra e 409: `{ "message" }`.
 - 400 de validação: `{ "title": "Dados inválidos.", "status": 400, "errors": { "items.0.quantity": ["..."] } }`.
+- Corpo acima de 1 MB: 413 `{ "message" }`.
 - JSON malformado: 400 `{ "message": "Corpo da requisição inválido." }`. Erro inesperado: 500 `{ "message": "Ocorreu um erro interno." }`, detalhe só no log.
 - Mensagens em português. Mudar rota, campo ou enum afeta o frontend.

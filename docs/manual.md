@@ -239,6 +239,16 @@ Voltar uma cópia **substitui tudo** o que está no programa pelo que havia no d
 
 Se você se arrepender, repita os passos e escolha o arquivo mais novo com nome começando em **antes-de-restaurar**. Ele guarda o que havia no programa antes da troca.
 
+### Proteger os dados dos clientes
+
+O programa não tem senha: quem usa o seu usuário do Windows vê tudo. Para proteger nomes, telefones e endereços:
+
+- **Senha no Windows:** use uma senha ou PIN e bloqueie a tela ao sair, com as teclas **Windows** e **L**.
+- **Disco protegido:** ligue a **Criptografia do dispositivo** ou o **BitLocker**, nas configurações do Windows. Se o computador for roubado, ninguém lê os arquivos. Guarde a chave de recuperação fora do computador: sem ela, você também pode perder o acesso.
+- **Pasta na nuvem:** não compartilhe com outras pessoas a pasta onde guarda as cópias.
+
+Se um cliente pedir para apagar os dados dele, exclua o cadastro no programa. Ele ainda aparece nas cópias feitas antes, tanto nas automáticas quanto nas que você exportou. Apague as exportadas antigas e exporte uma nova. Para as automáticas, peça ajuda a quem cuida do sistema.
+
 ### Trocar de computador
 
 1. No computador antigo, exporte uma cópia para um pendrive.

@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from './app.ts'
 import { openDatabase } from './db/client.ts'
 import { runMigrations } from './db/migrate.ts'
+import { expectSecurityHeaders } from './test/security-headers.ts'
 
 const migrationsDir = fileURLToPath(new URL('../drizzle', import.meta.url))
 const INDEX = '<!doctype html><title>Bella</title><div id="root"></div>'
@@ -78,6 +79,14 @@ describe('webDir', () => {
 
     expect(response).toMatchObject({ status: 200, body: SCRIPT })
     expect(response.type).toContain('javascript')
+  })
+
+  it.each(['/', '/orders', '/assets/app.js'])('GET %s vem com os cabeçalhos de segurança', async (url) => {
+    const response = await fetch(`http://127.0.0.1:${port}${url}`)
+
+    expect(response.status).toBe(200)
+    expectSecurityHeaders(response.headers)
+    expect(response.headers.get('cache-control')).not.toBe('no-store')
   })
 
   it('/health e a API continuam respondendo', async () => {
