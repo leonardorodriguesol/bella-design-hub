@@ -19,6 +19,7 @@ concurrency:
 env:
   NODE_VERSION: 24
 
+# o "if" dos passos mostra todos os erros de uma vez: um passo que falha não impede os seguintes
 jobs:
   frontend:
     name: Telas
@@ -36,14 +37,17 @@ jobs:
             shared/package-lock.json
             frontend/package-lock.json
       - name: Instalar dependências
+        id: deps
         run: |
           npm ci --prefix shared
           npm ci --prefix frontend
       - name: Lint
         run: npm run lint --prefix frontend
       - name: Tipos e build
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm run build --prefix frontend
       - name: Testes
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm test --prefix frontend
 
   server:
@@ -62,16 +66,20 @@ jobs:
             shared/package-lock.json
             server/package-lock.json
       - name: Instalar dependências
+        id: deps
         run: |
           npm ci --prefix shared
           npm ci --prefix server
-      - name: Tipos
-        run: |
-          npm run typecheck --prefix shared
-          npm run typecheck --prefix server
+      - name: Tipos do shared
+        run: npm run typecheck --prefix shared
+      - name: Tipos do servidor
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run typecheck --prefix server
       - name: Lint
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm run lint --prefix server
       - name: Testes
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm test --prefix server
 
   desktop:
@@ -88,6 +96,7 @@ jobs:
           cache: npm
           cache-dependency-path: '*/package-lock.json'
       - name: Instalar dependências
+        id: deps
         run: |
           npm ci --prefix shared
           npm ci --prefix server
@@ -96,8 +105,10 @@ jobs:
       - name: Tipos
         run: npm run typecheck --prefix desktop
       - name: Lint
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm run lint --prefix desktop
       - name: Build
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
         run: npm run build --prefix desktop
 
   version:
