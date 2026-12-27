@@ -3,6 +3,7 @@
 O Bella Design Hub organiza o dia a dia da marcenaria: clientes, pedidos, ordens de serviço, produção, despesas e o resultado do mês. Ele funciona sem internet, e tudo o que você cadastra fica guardado no seu computador.
 
 - [Instalar e abrir](#instalar-e-abrir)
+- [Trazer os dados do sistema antigo](#trazer-os-dados-do-sistema-antigo)
 - [Primeiros passos](#primeiros-passos)
 - [Clientes](#clientes)
 - [Pedidos](#pedidos)
@@ -24,6 +25,45 @@ Depois, abra pelo ícone **Bella Design Hub** na área de trabalho ou no menu In
 ### Instalar uma versão nova
 
 Feche o programa e abra o instalador novo. Seus cadastros continuam no lugar.
+
+## Trazer os dados do sistema antigo
+
+Só para quem já usava o sistema antigo, aquele que abria no navegador. Se você está começando agora, vá para [Primeiros passos](#primeiros-passos).
+
+> **Atenção:** faça isto antes de cadastrar qualquer coisa no programa novo. A última etapa substitui tudo o que já estiver nele.
+
+São três etapas: você tira os dados do sistema antigo, quem cuida do sistema converte o arquivo, e você abre o resultado no programa novo.
+
+### Etapa 1: Tirar os dados do sistema antigo
+
+Faça no notebook onde o sistema antigo está instalado. Nada é apagado nem alterado nele.
+
+Antes, confira se o **Docker Desktop** está aberto e se o sistema antigo abre no navegador. Se não abrir, a etapa não funciona.
+
+1. Pare de cadastrar no sistema antigo. O que for cadastrado depois não vem junto.
+2. Peça a quem cuida do sistema o arquivo **exportar-antigo.sql** e salve na pasta **Downloads**.
+3. Abra o menu Iniciar, digite **cmd** e abra o **Prompt de Comando**.
+4. Copie esta linha, cole na janela preta e aperte Enter: `cd /d "%USERPROFILE%\Downloads"`
+5. Faça o mesmo com esta: `docker exec -i postgres psql -U postgres -d bella_design_hub -qAtX -v ON_ERROR_STOP=1 < exportar-antigo.sql > dados.json`
+6. Espere a janela aceitar digitação de novo. O arquivo **dados.json** aparece em **Downloads**.
+
+Se aparecer uma mensagem de erro, ou se o arquivo ficar com 0 KB, pare e mande uma foto da janela para quem cuida do sistema.
+
+### Etapa 2: Enviar para a conversão
+
+Envie o **dados.json** para quem cuida do sistema. Ele tem os dados dos seus clientes: mande só para essa pessoa, em particular.
+
+Você vai receber de volta o arquivo **importado.db** e, se houver, uma lista de ordens de serviço para conferir.
+
+### Etapa 3: Abrir no programa novo
+
+1. No programa novo, clique em **Backup** e em **Restaurar backup**.
+2. Escolha o arquivo **importado.db**.
+3. Leia o aviso e clique em **Restaurar**. O programa fecha e abre de novo, já com os seus dados.
+4. Confira alguns clientes, pedidos e despesas com o sistema antigo.
+5. Se você recebeu uma lista de ordens de serviço, abra cada uma em **Editar**, corrija os **Serviços extras** e clique em **Salvar alterações**.
+
+Não desinstale o sistema antigo nem o Docker Desktop, e não apague nada dentro dele, até ter certeza de que está tudo certo. Depois de conferir, apague o **dados.json** e o **importado.db**, inclusive da conversa em que foram enviados.
 
 ## Primeiros passos
 
@@ -106,7 +146,7 @@ A ordem de serviço, ou OS, é o documento que acompanha a entrega ou a instala�
 
 Os produtos do pedido entram sozinhos na OS.
 
-> **Atenção:** os serviços extras aparecem na OS, mas não entram no Financeiro, que soma só o total do pedido. Para contar esse valor no faturamento, inclua-o como item avulso no pedido. Nesse caso, não o repita nos serviços extras.
+> **Atenção:** os serviços extras entram no Financeiro quando o pedido é entregue. Não repita o mesmo valor como item do pedido nem em outra OS do mesmo pedido, senão ele conta duas vezes.
 
 ### Imprimir
 
@@ -163,7 +203,7 @@ A tela mostra um mês por vez. Use **Mês** e **Categoria** para escolher o que 
 
 Escolha o mês para ver o **Resultado**: o faturamento menos as despesas.
 
-- **Faturamento:** soma dos pedidos com status **Entregue**. Vale o mês da **Data de entrega** do pedido. Se ele não tiver data de entrega, vale o dia em que foi criado.
+- **Faturamento:** soma dos pedidos com status **Entregue** e dos serviços extras das ordens de serviço deles. Vale o mês da **Data de entrega** do pedido. Se ele não tiver data de entrega, vale o dia em que foi criado.
 - **Despesas:** soma das despesas com data naquele mês.
 
 > **Dica:** se a entrega aconteceu em um mês diferente do combinado, corrija a **Data de entrega** ao marcar o pedido como Entregue. Assim a venda entra no mês certo.

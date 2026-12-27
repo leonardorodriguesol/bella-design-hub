@@ -44,3 +44,7 @@ local/
 # Servidor e programa
 server/data/
 desktop/release/
+
+# Importação do sistema antigo: dados de clientes
+dados*.json
+importado*.db

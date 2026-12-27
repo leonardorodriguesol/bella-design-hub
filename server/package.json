@@ -9,6 +9,7 @@
     "lint": "eslint .",
     "test": "vitest run",
     "seed": "tsx scripts/seed.ts",
+    "import:old": "tsx scripts/importar-antigo.ts",
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {

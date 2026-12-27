@@ -126,6 +126,33 @@ Tudo fica em `%APPDATA%\Bella Design Hub`:
 
 A pasta `backups/` fica no mesmo disco. Exportar, restaurar e trocar de computador estão no [manual](manual.md#cópia-de-segurança).
 
+## Importar dados do sistema antigo
+
+Traz para o programa os dados do sistema antigo (.NET e PostgreSQL). O banco antigo só é lido. Quem usa o sistema faz a exportação e a restauração pelo [manual](manual.md#trazer-os-dados-do-sistema-antigo); a conversão, no passo 3, é feita aqui.
+
+> **Faça antes de começar a usar o programa novo.** A última etapa substitui tudo o que já estiver nele.
+
+1. Pare de cadastrar no sistema antigo.
+2. Envie `server/scripts/exportar-antigo.sql` para o computador onde ele roda. Lá, no Prompt de Comando ou no Bash, gere o arquivo de dados. No PowerShell, o comando não funciona. `postgres` é o nome do contêiner no Docker Compose antigo:
+
+   ```bash
+   docker exec -i postgres psql -U postgres -d bella_design_hub -qAtX -v ON_ERROR_STOP=1 < exportar-antigo.sql > dados.json
+   ```
+
+3. Traga o `dados.json` para este projeto e converta:
+
+   ```bash
+   npm run import:old --prefix server -- dados.json importado.db
+   ```
+
+4. Compare as quantidades e os totais mostrados com os do sistema antigo.
+5. No programa, abra **Backup**, clique em **Restaurar backup** e escolha o `importado.db`.
+6. Confira os itens de OS que o comando listou. O sistema antigo não marcava o que era serviço extra:
+   - **Extra que é produto do pedido:** abra a OS em **Editar**, remova-o dos serviços extras e salve. Senão, ele conta duas vezes no Financeiro.
+   - **Em dúvida que é serviço extra:** abra a OS em **Editar**, inclua-o nos serviços extras e salve.
+
+Os dois arquivos têm dados de clientes: não envie para o GitHub e apague depois de conferir. Se o banco antigo tiver os clientes de exemplo, como Amanda Nogueira e Bruno Carvalho, eles vêm junto.
+
 ## Manual
 
 O texto fica em [`docs/manual.md`](manual.md) e é o mesmo da tela **Ajuda**, que lê o arquivo no build. Mudou uma tela, atualize o manual.
