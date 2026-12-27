@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useMemo, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 
 import { ServiceOrderForm, type ServiceOrderFormValues } from '../../components/serviceOrders/ServiceOrderForm'
 import { IconActionButton } from '../../components/ui/IconActionButton'
@@ -6,6 +6,7 @@ import { useCustomers } from '../../hooks/useCustomers'
 import { useOrders } from '../../hooks/useOrders'
 import { useServiceOrderMutations } from '../../hooks/useServiceOrderMutations'
 import { useServiceOrders } from '../../hooks/useServiceOrders'
+import { formatCalendarDate } from '../../lib/dates'
 import { getHttpErrorMessage } from '../../lib/httpClient'
 import type { Customer } from '../../types/customer'
 import type { Order } from '../../types/order'
@@ -28,24 +29,11 @@ const formatCurrency = (value: number) =>
     currency: 'BRL',
   })
 
-const parseDate = (value?: string | null) => {
-  if (!value) return null
-  const normalized = /^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T00:00:00` : value
-  const parsed = new Date(normalized)
-  return Number.isNaN(parsed.getTime()) ? null : parsed
-}
-
-const formatDate = (value?: string | null) => {
-  const parsed = parseDate(value)
-  if (!parsed) return '—'
-  return parsed.toLocaleDateString('pt-BR')
-}
-
 const getPrintableProductItems = (serviceOrder: ServiceOrder | null, orderMap: Map<string, Order>): PrintableItem[] => {
   if (!serviceOrder) return []
   const serviceOrderProductItems =
     serviceOrder.items
-      ?.filter((item) => item.orderItemId)
+      ?.filter((item) => !item.isExtra)
       .map((item) => ({
         id: item.id,
         description: item.description,
@@ -70,7 +58,7 @@ const getPrintableAdditionalItems = (serviceOrder: ServiceOrder | null): Printab
   if (!serviceOrder) return []
   return (
     serviceOrder.items
-      ?.filter((item) => !item.orderItemId)
+      ?.filter((item) => item.isExtra)
       .map((item) => ({
       id: item.id,
       description: item.description,
@@ -164,10 +152,13 @@ export const ServiceOrders = () => {
     return text
   }
 
+  const feedbackTimer = useRef<number>(undefined)
+
   const showMessage = (message: string, type: 'success' | 'error' = 'success') => {
     setFeedback(message)
     setFeedbackType(type)
-    setTimeout(() => setFeedback(null), 4000)
+    window.clearTimeout(feedbackTimer.current)
+    feedbackTimer.current = window.setTimeout(() => setFeedback(null), 4000)
   }
 
   const openCreateModal = () => {
@@ -201,7 +192,7 @@ export const ServiceOrders = () => {
       const message = editingOrder ? 'Pedido não encontrado para atualizar a OS.' : 'Pedido não encontrado para gerar a OS.'
       setCreateError(message)
       showMessage(message, 'error')
-      return
+      return false
     }
 
     const payload = {
@@ -234,6 +225,7 @@ export const ServiceOrders = () => {
       }
 
       closeFormModal()
+      return true
     } catch (err) {
       const message = getHttpErrorMessage(
         err,
@@ -241,6 +233,7 @@ export const ServiceOrders = () => {
       )
       setCreateError(message)
       showMessage(message, 'error')
+      return false
     }
   }
 
@@ -278,7 +271,7 @@ export const ServiceOrders = () => {
       responsible: editingOrder.responsible ?? '',
       notes: editingOrder.notes ?? '',
       extraItems: editingOrder.items
-        .filter((item) => !item.orderItemId)
+        .filter((item) => item.isExtra)
         .map((item) => ({
           description: item.description,
           quantity: item.quantity,
@@ -372,7 +365,7 @@ export const ServiceOrders = () => {
                     <tr key={serviceOrder.id} className="border-t border-brand-100">
                       <td className="px-6 py-4 text-sm font-semibold text-brand-800">{serviceOrder.order?.code ?? '—'}</td>
                       <td className="px-6 py-4 text-brand-600">{customerMap[serviceOrder.customerId] ?? '—'}</td>
-                      <td className="px-6 py-4 text-brand-600">{formatDate(serviceOrder.scheduledDate)}</td>
+                      <td className="px-6 py-4 text-brand-600">{formatCalendarDate(serviceOrder.scheduledDate)}</td>
                       <td className="px-6 py-4 text-brand-600">{serviceOrder.responsible ?? 'Não informado'}</td>
                       <td className="px-6 py-4 text-right text-sm">
                         <div className="flex justify-end gap-2 flex-wrap">
@@ -452,8 +445,8 @@ export const ServiceOrders = () => {
         </div>
 
         {isCreateOpen && customers && (
-          <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
-            <div className="w-full max-w-2xl rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
+          <div className="overlay fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
+            <div className="max-h-[calc(100%-2rem)] w-full max-w-2xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
               <div className="mb-4 flex items-center justify-between">
                 <div>
                   <p className="text-xs uppercase tracking-[0.4em] text-brand-400">{editingOrder ? 'Editar OS' : 'Nova OS'}</p>
@@ -482,6 +475,7 @@ export const ServiceOrders = () => {
                 defaultValues={formDefaultValues}
                 onSubmit={handleSubmitForm}
                 isSubmitting={isSubmittingForm}
+                isEditing={Boolean(editingOrder)}
               />
             </div>
           </div>
@@ -489,7 +483,7 @@ export const ServiceOrders = () => {
       </section>
 
       {selectedOrder && (
-        <div className="screen-only fixed inset-0 z-40 flex items-stretch justify-end bg-black/20">
+        <div className="screen-only overlay fixed inset-0 z-40 flex items-stretch justify-end bg-black/20">
           <div className="w-full max-w-md space-y-6 overflow-y-auto border-l border-brand-100 bg-white/95 p-6 shadow-2xl">
             <div className="flex items-start justify-between">
               <div>
@@ -569,7 +563,7 @@ export const ServiceOrders = () => {
             <div className="grid gap-4 rounded-2xl border border-brand-100 bg-white p-4 shadow-sm text-sm">
               <div>
                 <p className="text-brand-400">Data programada</p>
-                <p className="text-brand-700">{formatDate(selectedOrder.scheduledDate)}</p>
+                <p className="text-brand-700">{formatCalendarDate(selectedOrder.scheduledDate)}</p>
               </div>
               <div>
                 <p className="text-brand-400">Responsável</p>
@@ -623,9 +617,11 @@ export const ServiceOrders = () => {
               .print-view * {
                 visibility: visible;
               }
+              /* absoluto, e não fixo: o fixo não continua na página seguinte */
               .print-view {
-                position: fixed;
-                inset: 0;
+                position: absolute;
+                left: 0;
+                top: 0;
                 display: block;
               }
               .screen-only {
@@ -638,18 +634,42 @@ export const ServiceOrders = () => {
               padding: 12px;
               background: #fff;
               width: 100%;
-              height: 100%;
+              box-sizing: border-box;
             }
             .print-wrapper {
-              display: grid;
-              grid-template-rows: 1fr auto 1fr;
+              display: flex;
+              flex-direction: column;
               gap: 6px;
-              height: 100%;
+            }
+            /* via que não cabe no resto da página começa na próxima; se for maior que uma página, continua */
+            .print-copy,
+            .print-list-row,
+            .print-list-total,
+            .print-note,
+            .print-summary,
+            .print-signature-footer {
+              break-inside: avoid;
+            }
+            /* o total e a assinatura não vão sozinhos para outra página: levam os últimos itens */
+            .print-list-row:nth-last-child(-n + 3),
+            .print-list-body,
+            .print-list-section,
+            .print-list-total,
+            .print-note,
+            .print-summary {
+              break-after: avoid;
+            }
+            .print-list-total,
+            .print-note,
+            .print-summary,
+            .print-signature-footer {
+              break-before: avoid;
             }
             .print-copy {
               border: 2px solid #000;
               padding: 10px;
-              min-height: calc(50vh - 20px);
+              /* duas vias mais a linha de corte precisam caber em uma página */
+              min-height: calc(50vh - 32px);
               display: flex;
               flex-direction: column;
               gap: 6px;
@@ -898,7 +918,7 @@ export const ServiceOrders = () => {
                         </div>
                         <div className="print-client-item">
                           <span className="print-client-label">Data programada</span>
-                          <span className="print-client-value">{formatDate(orderForPrint.scheduledDate)}</span>
+                          <span className="print-client-value">{formatCalendarDate(orderForPrint.scheduledDate)}</span>
                         </div>
                         <div className="print-client-item">
                           <span className="print-client-label">Responsável</span>

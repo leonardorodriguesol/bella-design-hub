@@ -1,0 +1,44 @@
+import { afterEach, describe, expect, it, vi } from 'vitest'
+
+import { formatCalendarDate, parseCalendarDate, todayLocal } from '../../src/lib/dates'
+
+vi.stubEnv('TZ', 'America/Sao_Paulo')
+
+describe('datas de calendário (America/Sao_Paulo)', () => {
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('roda no fuso de Brasília', () => {
+    expect(new Date('2026-02-01T00:00:00.000Z').getDate()).toBe(31)
+  })
+
+  it.each(['2026-02-01', '2026-02-01T00:00:00.000Z', '2026-02-28', '2026-02-28T23:59:59.999Z'])(
+    'lê %s como data local, pelos 10 primeiros caracteres',
+    (value) => {
+      const date = parseCalendarDate(value)!
+
+      expect([date.getFullYear(), date.getMonth() + 1, date.getDate()]).toEqual([2026, 2, Number(value.slice(8, 10))])
+    },
+  )
+
+  it.each([
+    ['2026-02-01', '01/02/2026'],
+    ['2026-02-01T00:00:00.000Z', '01/02/2026'],
+    ['2026-12-31', '31/12/2026'],
+  ])('formata %s como %s', (value, expected) => {
+    expect(formatCalendarDate(value)).toBe(expected)
+  })
+
+  it.each([
+    ['2026-02-10T22:00:00-03:00', '2026-02-10'],
+    ['2026-02-10T23:59:59-03:00', '2026-02-10'],
+    ['2026-02-11T00:00:00-03:00', '2026-02-11'],
+    ['2026-12-31T22:00:00-03:00', '2026-12-31'],
+  ])('em %s, hoje é %s', (now, expected) => {
+    vi.useFakeTimers({ toFake: ['Date'] })
+    vi.setSystemTime(new Date(now))
+
+    expect(todayLocal()).toBe(expected)
+  })
+})

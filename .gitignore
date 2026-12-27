@@ -23,29 +23,14 @@ coverage/
 # Vite/React
 vite.config.ts.timestamp-*
 
-# .NET
-bin/
-obj/
-*.user
-*.suo
-*.userosscache
-*.sln.docstates
-
-# VS/VSCode
+# VSCode
 .vscode/
-.vs/
 
 dist/
-Debug/
-Release/
 
 # Environment files
 .env
 .env.*
-
-# Docker artifacts
-*.pid
-*.seed
 
 # OS
 Thumbs.db
@@ -55,3 +40,11 @@ Thumbs.db
 # Claude Code e tarefas em andamento
 local/
 .claude/settings.local.json
+
+# Servidor e programa
+server/data/
+desktop/release/
+
+# Importação do sistema antigo: dados de clientes
+dados*.json
+importado*.db

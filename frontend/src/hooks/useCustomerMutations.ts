@@ -16,7 +16,11 @@ export const useCustomerMutations = () => {
   const update = useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: UpdateCustomerInput }) =>
       customersApi.update(id, payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['customers'] }),
+    // a impressão da OS usa os dados do cliente que vêm na própria OS
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['serviceOrders'] })
+      return queryClient.invalidateQueries({ queryKey: ['customers'] })
+    },
   })
 
   const remove = useMutation({

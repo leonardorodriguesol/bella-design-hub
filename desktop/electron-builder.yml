@@ -1,0 +1,39 @@
+appId: com.belladesignhub.app
+productName: Bella Design Hub
+directories:
+  output: release
+files:
+  - dist/**
+  - package.json
+  # do driver, só o necessário para Windows x64
+  - "!node_modules/better-sqlite3/{deps,src,binding.gyp}"
+  - "!node_modules/better-sqlite3/prebuilds/{darwin,linux,linuxmusl}-*.node"
+  - "!node_modules/better-sqlite3/prebuilds/win32-arm64.node"
+  - "!node_modules/node-addon-api"
+extraResources:
+  - from: ../server/drizzle
+    to: drizzle
+  - from: ../frontend/dist
+    to: web
+asarUnpack:
+  - node_modules/better-sqlite3/**
+# o better-sqlite3 já traz o binário pronto (Node-API); não há o que compilar
+npmRebuild: false
+# onde o programa procura versão nova; quem publica é a pipeline
+publish:
+  provider: github
+  owner: leonardorodriguesol
+  repo: bella-design-hub
+win:
+  target:
+    - target: nsis
+      arch: x64
+nsis:
+  oneClick: true
+  perMachine: false
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  shortcutName: Bella Design Hub
+  # os dados em %APPDATA% ficam ao desinstalar e ao atualizar
+  deleteAppDataOnUninstall: false
+  artifactName: Bella-Design-Hub-Setup-${version}.${ext}

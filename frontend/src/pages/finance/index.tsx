@@ -2,41 +2,23 @@ import { useMemo, useState } from 'react'
 
 import { useOrders } from '../../hooks/useOrders'
 import { useExpenses } from '../../hooks/useExpenses'
-
-const getMonthOptions = (count: number) => {
-  const now = new Date()
-  return Array.from({ length: count }).map((_, index) => {
-    const date = new Date(now.getFullYear(), now.getMonth() - index, 1)
-    return {
-      month: date.getMonth(),
-      year: date.getFullYear(),
-      label: date.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }),
-      value: `${date.getFullYear()}-${date.getMonth()}`,
-    }
-  })
-}
+import { useServiceOrders } from '../../hooks/useServiceOrders'
+import { getMonthRange, parseCalendarDate, todayLocal } from '../../lib/dates'
 
 export const Finance = () => {
-  const monthOptions = useMemo(() => getMonthOptions(12), [])
-  const [selectedMonth, setSelectedMonth] = useState(() => ({
-    month: new Date().getMonth(),
-    year: new Date().getFullYear(),
-  }))
+  const [selectedMonth, setSelectedMonth] = useState(() => todayLocal().slice(0, 7))
 
-  const { data: orders, isLoading: ordersLoading } = useOrders()
-  const { data: expenses, isLoading: expensesLoading } = useExpenses()
+  const { data: orders, isLoading: ordersLoading, error: ordersError } = useOrders()
+  const { data: expenses, isLoading: expensesLoading, error: expensesError } = useExpenses()
+  const { data: serviceOrders, isLoading: serviceOrdersLoading, error: serviceOrdersError } = useServiceOrders()
 
-  const period = useMemo(() => {
-    const start = new Date(selectedMonth.year, selectedMonth.month, 1)
-    const end = new Date(selectedMonth.year, selectedMonth.month + 1, 0)
-    return { start, end }
-  }, [selectedMonth])
+  const period = useMemo(() => getMonthRange(selectedMonth), [selectedMonth])
 
   const deliveredOrders = useMemo(() => {
     if (!orders) return []
     return orders.filter((order) => {
       if (order.status !== 'Delivered') return false
-      const accountingDate = new Date(order.deliveryDate ?? order.createdAt)
+      const accountingDate = parseCalendarDate(order.deliveryDate) ?? new Date(order.createdAt)
       if (Number.isNaN(accountingDate.getTime())) return false
       if (accountingDate < period.start) return false
       const endOfDay = new Date(period.end)
@@ -49,7 +31,8 @@ export const Finance = () => {
   const filteredExpenses = useMemo(() => {
     if (!expenses) return []
     return expenses.filter((expense) => {
-      const expenseDate = new Date(expense.expenseDate)
+      const expenseDate = parseCalendarDate(expense.expenseDate)
+      if (!expenseDate) return false
       if (expenseDate < period.start) return false
       const endOfDay = new Date(period.end)
       endOfDay.setHours(23, 59, 59, 999)
@@ -60,16 +43,25 @@ export const Finance = () => {
 
   const summary = useMemo(() => {
     const totalOrders = deliveredOrders.length
-    const totalRevenue = deliveredOrders.reduce((sum, order) => sum + order.totalAmount, 0)
+    const deliveredIds = new Set(deliveredOrders.map((order) => order.id))
+    // os extras seguem o pedido: contam no mês dele, e não na data da OS
+    const totalExtras = (serviceOrders ?? [])
+      .filter((serviceOrder) => serviceOrder.status !== 'Cancelled' && deliveredIds.has(serviceOrder.orderId))
+      .flatMap((serviceOrder) => serviceOrder.items)
+      .filter((item) => item.isExtra)
+      .reduce((sum, item) => sum + item.quantity * item.unitPrice, 0)
+    const totalRevenue = deliveredOrders.reduce((sum, order) => sum + order.totalAmount, totalExtras)
     const totalExpenses = filteredExpenses.reduce((sum, expense) => sum + expense.amount, 0)
 
-    return { totalOrders, totalRevenue, totalExpenses }
-  }, [deliveredOrders, filteredExpenses])
+    return { totalOrders, totalExtras, totalRevenue, totalExpenses }
+  }, [deliveredOrders, filteredExpenses, serviceOrders])
 
-  const loading = ordersLoading || expensesLoading
+  const loading = ordersLoading || expensesLoading || serviceOrdersLoading
   const periodLabel = period.start.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
   const periodBalance = summary.totalRevenue - summary.totalExpenses
-  const hasNoData = !loading && deliveredOrders.length === 0 && filteredExpenses.length === 0
+  // o resultado depende das três buscas: sem uma delas, nenhum valor é confiável
+  const failed = Boolean(ordersError || expensesError || serviceOrdersError)
+  const hasNoData = !loading && !failed && deliveredOrders.length === 0 && filteredExpenses.length === 0
 
   return (
     <section className="mx-auto max-w-6xl space-y-6">
@@ -79,30 +71,31 @@ export const Finance = () => {
             <p className="text-sm uppercase tracking-[0.3em] text-brand-400">Financeiro</p>
             <h1 className="text-3xl font-semibold text-brand-800">Visão mensal do caixa</h1>
             <p className="text-sm text-brand-500">
-              Faturamento com pedidos entregues e despesas registradas no período selecionado.
+              Faturamento com pedidos entregues, seus serviços extras e despesas registradas no período selecionado.
             </p>
           </div>
 
           <label className="w-full max-w-xs text-sm text-brand-500">
             <span className="mb-2 block font-medium text-brand-700">Período</span>
-            <select
+            <input
+              type="month"
               className="w-full rounded-xl border border-brand-100 bg-white px-4 py-2.5 text-sm text-brand-700 focus:border-brand-500 focus:outline-none"
-              value={`${selectedMonth.year}-${selectedMonth.month}`}
+              value={selectedMonth}
               onChange={(event) => {
-                const [year, month] = event.target.value.split('-').map(Number)
-                setSelectedMonth({ year, month })
+                if (event.target.value) setSelectedMonth(event.target.value)
               }}
-            >
-              {monthOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+            />
           </label>
         </div>
       </header>
 
+      {failed && (
+        <div className="rounded-2xl border border-red-200 bg-red-50 px-5 py-4 text-sm text-red-600 shadow-sm">
+          Não foi possível carregar os dados do financeiro.
+        </div>
+      )}
+
+      {!failed && (
       <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
         <article className="rounded-2xl border border-brand-100 bg-white p-5 shadow-sm">
           <p className="text-xs uppercase tracking-[0.3em] text-brand-400">Período</p>
@@ -121,7 +114,11 @@ export const Finance = () => {
           <p className="mt-3 text-2xl font-semibold text-brand-800">
             {loading ? '—' : summary.totalRevenue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
           </p>
-          <p className="mt-1 text-xs text-brand-500">Soma dos pedidos entregues</p>
+          <p className="mt-1 text-xs text-brand-500">
+            {!loading && summary.totalExtras > 0
+              ? `Inclui ${summary.totalExtras.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} em serviços extras`
+              : 'Soma dos pedidos entregues'}
+          </p>
         </article>
 
         <article className="rounded-2xl border border-brand-100 bg-white p-5 shadow-sm">
@@ -136,6 +133,7 @@ export const Finance = () => {
           </p>
         </article>
       </div>
+      )}
 
       {hasNoData && (
         <div className="rounded-2xl border border-brand-100 bg-white px-5 py-4 text-sm text-brand-600 shadow-sm">

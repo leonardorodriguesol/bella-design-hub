@@ -4,6 +4,8 @@ import { useFieldArray, useForm, useWatch } from 'react-hook-form'
 import type { Resolver } from 'react-hook-form'
 import { z } from 'zod'
 
+import { todayLocal } from '../../lib/dates'
+
 const extraItemsSchema = z.array(
   z.object({
     description: z.string().min(1, 'Informe o nome do serviço'),
@@ -30,16 +32,17 @@ interface ServiceOrderFormProps {
   customers: Array<{ id: string; name: string }>
   orders: Array<{ id: string; code: string; customerId: string; customerName?: string }>
   defaultValues?: Partial<ServiceOrderFormValues>
-  onSubmit: (values: ServiceOrderFormValues) => Promise<void> | void
+  onSubmit: (values: ServiceOrderFormValues) => Promise<boolean | void> | void
   isSubmitting?: boolean
+  isEditing?: boolean
 }
 
-export const ServiceOrderForm = ({ customers, orders, defaultValues, onSubmit, isSubmitting }: ServiceOrderFormProps) => {
+export const ServiceOrderForm = ({ customers, orders, defaultValues, onSubmit, isSubmitting, isEditing }: ServiceOrderFormProps) => {
   const initialDefaults = useMemo<ServiceOrderFormValues>(
     () => ({
       customerId: defaultValues?.customerId ?? '',
       orderId: defaultValues?.orderId ?? '',
-      scheduledDate: defaultValues?.scheduledDate ?? new Date().toISOString().slice(0, 10),
+      scheduledDate: defaultValues?.scheduledDate ?? todayLocal(),
       responsible: defaultValues?.responsible ?? '',
       notes: defaultValues?.notes ?? '',
       extraItems: defaultValues?.extraItems ?? [],
@@ -85,13 +88,13 @@ export const ServiceOrderForm = ({ customers, orders, defaultValues, onSubmit, i
   }, [selectedCustomerId, selectedOrder, setValue])
 
   const handleFormSubmit = async (values: ServiceOrderFormValues) => {
-    await onSubmit(values)
+    const saved = await onSubmit(values)
 
-    if (!defaultValues) {
+    if (saved !== false && !defaultValues) {
       reset({
         customerId: '',
         orderId: '',
-        scheduledDate: new Date().toISOString().slice(0, 10),
+        scheduledDate: todayLocal(),
         responsible: '',
         notes: '',
         extraItems: [],
@@ -263,7 +266,9 @@ export const ServiceOrderForm = ({ customers, orders, defaultValues, onSubmit, i
         className="w-full rounded-2xl bg-brand-500 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-400 disabled:opacity-60"
         disabled={isSubmitting}
       >
-        {isSubmitting ? 'Gerando ordem...' : 'Gerar OS'}
+        {isEditing
+          ? isSubmitting ? 'Salvando...' : 'Salvar alterações'
+          : isSubmitting ? 'Gerando ordem...' : 'Gerar OS'}
       </button>
     </form>
   )

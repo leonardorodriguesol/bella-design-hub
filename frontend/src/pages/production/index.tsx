@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { ProductForm } from '../../components/production/ProductForm'
 import { IconActionButton } from '../../components/ui/IconActionButton'
@@ -41,7 +41,8 @@ export const Production = () => {
   const [feedbackType, setFeedbackType] = useState<'success' | 'error'>('success')
   const [formError, setFormError] = useState<string | null>(null)
   const [planProductId, setPlanProductId] = useState('')
-  const [planQuantity, setPlanQuantity] = useState(1)
+  // texto, para o campo aceitar o que está sendo digitado; a validação é no envio
+  const [planQuantity, setPlanQuantity] = useState('1')
   const [planError, setPlanError] = useState<string | null>(null)
   const [expandedScheduleId, setExpandedScheduleId] = useState<string | null>(null)
   const [expandedCatalogId, setExpandedCatalogId] = useState<string | null>(null)
@@ -49,7 +50,7 @@ export const Production = () => {
   useEffect(() => {
     const style = document.createElement('style')
     style.textContent = `@media print {
-      body {
+      html, body {
         background: #fff !important;
         color: #000 !important;
       }
@@ -100,10 +101,13 @@ export const Production = () => {
     window.print()
   }
 
+  const feedbackTimer = useRef<number>(undefined)
+
   const showMessage = (message: string, type: 'success' | 'error' = 'success') => {
     setFeedback(message)
     setFeedbackType(type)
-    setTimeout(() => setFeedback(null), 4000)
+    window.clearTimeout(feedbackTimer.current)
+    feedbackTimer.current = window.setTimeout(() => setFeedback(null), 4000)
   }
 
   const { data: products } = useProducts()
@@ -128,24 +132,28 @@ export const Production = () => {
       await createProduct.mutateAsync(values)
       showMessage('Produto criado com sucesso!')
       setProductModalOpen(false)
+      return true
     } catch (err) {
       const message = getHttpErrorMessage(err, 'Erro ao criar produto.')
       setFormError(message)
       showMessage(message, 'error')
+      return false
     }
   }
 
   const handleUpdateProduct = async (values: CreateProductInput) => {
-    if (!editingProduct) return
+    if (!editingProduct) return false
     setFormError(null)
     try {
       await updateProduct.mutateAsync({ id: editingProduct.id, payload: values })
       showMessage('Produto atualizado com sucesso!')
       setEditingProduct(null)
+      return true
     } catch (err) {
       const message = getHttpErrorMessage(err, 'Erro ao atualizar produto.')
       setFormError(message)
       showMessage(message, 'error')
+      return false
     }
   }
 
@@ -154,10 +162,12 @@ export const Production = () => {
     try {
       await createSchedule.mutateAsync(values)
       showMessage('Produção planejada!')
+      return true
     } catch (err) {
       const message = getHttpErrorMessage(err, 'Erro ao planejar produção.')
       setFormError(message)
       showMessage(message, 'error')
+      return false
     }
   }
 
@@ -165,7 +175,7 @@ export const Production = () => {
     if (!window.confirm('Deseja cancelar este planejamento?')) return
     removeSchedule.mutate(schedule.id, {
       onSuccess: () => showMessage('Planejamento removido!'),
-      onError: () => showMessage('Erro ao remover planejamento.', 'error'),
+      onError: (err) => showMessage(getHttpErrorMessage(err, 'Erro ao remover planejamento.'), 'error'),
     })
   }
 
@@ -180,27 +190,45 @@ export const Production = () => {
     if (!window.confirm(`Remover o produto "${product.name}"?`)) return
     removeProduct.mutate(product.id, {
       onSuccess: () => showMessage('Produto removido!'),
-      onError: () => showMessage('Erro ao remover produto.', 'error'),
+      onError: (err) => showMessage(getHttpErrorMessage(err, 'Erro ao remover produto.'), 'error'),
     })
   }
 
+  // memorizado: um objeto novo a cada renderização reiniciaria o formulário
+  const editDefaultValues = useMemo<CreateProductInput | undefined>(() => {
+    if (!editingProduct) return undefined
+
+    return {
+      name: editingProduct.name,
+      description: editingProduct.description ?? '',
+      defaultSalePrice: editingProduct.defaultSalePrice,
+      isActive: editingProduct.isActive,
+      parts: editingProduct.parts,
+    }
+  }, [editingProduct])
+
   const consolidatedParts = useMemo(() => {
-    const summary = new Map<string, { name: string; quantity: number }>()
+    const summary = new Map<string, { key: string; name: string; measurements: string; quantity: number }>()
     daySchedules.forEach((schedule) => {
       schedule.parts.forEach((part) => {
-        const key = part.name
+        const measurements = part.measurements?.trim() ?? ''
+        const key = JSON.stringify([part.name, measurements])
         const item = summary.get(key)
         if (item) {
           item.quantity += part.quantity
         } else {
           summary.set(key, {
+            key,
             name: part.name,
+            measurements,
             quantity: part.quantity,
           })
         }
       })
     })
-    return Array.from(summary.values()).sort((a, b) => a.name.localeCompare(b.name))
+    return Array.from(summary.values()).sort(
+      (a, b) => a.name.localeCompare(b.name) || a.measurements.localeCompare(b.measurements, 'pt-BR', { numeric: true }),
+    )
   }, [daySchedules])
 
   return (
@@ -221,7 +249,7 @@ export const Production = () => {
 
             <div className="flex flex-col gap-3 md:items-end">
               <label className="flex flex-col text-xs uppercase tracking-[0.3em] text-brand-400 md:items-end">
-                <span>Histórico de produção</span>
+                <span>Data da produção</span>
                 <input
                   type="date"
                   className="mt-1 rounded-xl border border-brand-100 bg-white px-3 py-2 text-sm text-brand-700 focus:border-brand-500 focus:outline-none"
@@ -271,6 +299,7 @@ export const Production = () => {
           </div>
 
           <form
+            noValidate
             className="mt-4 space-y-4"
             onSubmit={async (event) => {
               event.preventDefault()
@@ -280,16 +309,20 @@ export const Production = () => {
                 return
               }
 
-              try {
-                await handleCreateSchedule({
-                  productId: planProductId,
-                  quantity: planQuantity,
-                  scheduledDate: selectedDate,
-                })
+              const quantity = Number(planQuantity)
+              if (!Number.isInteger(quantity) || quantity < 1) {
+                setPlanError('Informe uma quantidade inteira, a partir de 1')
+                return
+              }
+
+              const saved = await handleCreateSchedule({
+                productId: planProductId,
+                quantity,
+                scheduledDate: selectedDate,
+              })
+              if (saved) {
                 setPlanProductId('')
-                setPlanQuantity(1)
-              } catch {
-                setPlanError('Não foi possível salvar o plano. Verifique a API.')
+                setPlanQuantity('1')
               }
             }}
           >
@@ -316,7 +349,7 @@ export const Production = () => {
                 min={1}
                 className="w-full rounded-2xl border border-brand-100 px-4 py-2 text-sm text-brand-700 focus:border-brand-500 focus:outline-none"
                 value={planQuantity}
-                onChange={(event) => setPlanQuantity(Math.max(1, Number(event.target.value)))}
+                onChange={(event) => setPlanQuantity(event.target.value)}
               />
             </label>
 
@@ -336,7 +369,7 @@ export const Production = () => {
         <section className="rounded-3xl border border-brand-100 bg-white/95 p-5 text-brand-700 shadow-sm">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h3 className="text-xl font-semibold text-brand-800">Plano de hoje</h3>
+              <h3 className="text-xl font-semibold text-brand-800">Produção do dia</h3>
               <p className="text-sm text-brand-500">Lista das produções confirmadas e das peças calculadas para o dia.</p>
             </div>
             <div className="flex flex-col gap-2 text-xs font-semibold text-brand-600 sm:flex-row sm:items-center sm:gap-3">
@@ -413,13 +446,15 @@ export const Production = () => {
                           <thead>
                             <tr className="text-xs uppercase tracking-wide text-brand-400">
                               <th className="pb-1">Peça</th>
+                              <th className="pb-1">Medidas</th>
                               <th className="pb-1 text-right">Qtd.</th>
                             </tr>
                           </thead>
                           <tbody>
                             {schedule.parts.map((part) => (
-                              <tr key={`${schedule.id}-${part.name}`}>
+                              <tr key={part.id}>
                                 <td className="py-1 text-brand-600">{part.name}</td>
+                                <td className="py-1 text-brand-600">{part.measurements || '—'}</td>
                                 <td className="py-1 text-right text-brand-800">{part.quantity}</td>
                               </tr>
                             ))}
@@ -436,8 +471,8 @@ export const Production = () => {
       </div>
 
       {(productModalOpen || editingProduct) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
-          <div className="w-full max-w-2xl rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
+        <div className="overlay fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
+          <div className="max-h-[calc(100%-2rem)] w-full max-w-2xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <p className="text-xs uppercase tracking-[0.4em] text-brand-400">{editingProduct ? 'Editar' : 'Novo'}</p>
@@ -465,17 +500,7 @@ export const Production = () => {
             )}
 
             <ProductForm
-              defaultValues={
-                editingProduct
-                  ? {
-                      name: editingProduct.name,
-                      description: editingProduct.description ?? '',
-                      defaultSalePrice: editingProduct.defaultSalePrice,
-                      isActive: editingProduct.isActive,
-                      parts: editingProduct.parts,
-                    }
-                  : undefined
-              }
+              defaultValues={editDefaultValues}
               onSubmit={editingProduct ? handleUpdateProduct : handleCreateProduct}
               isSubmitting={createProduct.isPending || updateProduct.isPending}
             />
@@ -484,7 +509,7 @@ export const Production = () => {
       )}
 
       {catalogOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 px-4">
+        <div className="overlay fixed inset-0 z-40 flex items-center justify-center bg-black/40 px-4">
           <div className="relative w-full max-w-4xl rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
             <header className="mb-4 flex flex-col gap-2 text-brand-700 md:flex-row md:items-center md:justify-between">
               <div>
@@ -582,13 +607,15 @@ export const Production = () => {
                                 <thead>
                                   <tr className="text-xs uppercase tracking-wide text-brand-400">
                                     <th className="pb-1">Peça</th>
+                                    <th className="pb-1">Medidas</th>
                                     <th className="pb-1 text-right">Qtd.</th>
                                   </tr>
                                 </thead>
                                 <tbody>
                                   {product.parts.map((part) => (
-                                    <tr key={`${product.id}-${part.name}`}>
+                                    <tr key={part.id}>
                                       <td className="py-1 text-brand-600">{part.name}</td>
+                                      <td className="py-1 text-brand-600">{part.measurements || '—'}</td>
                                       <td className="py-1 text-right text-brand-800">{part.quantity}</td>
                                     </tr>
                                   ))}
@@ -652,6 +679,14 @@ export const Production = () => {
             text-transform: uppercase;
             font-weight: 600;
           }
+          .print-only tr {
+            break-inside: avoid;
+          }
+          .print-only h3,
+          .print-only h4,
+          .print-only h4 + p {
+            break-after: avoid;
+          }
         `}</style>
         <header>
           <p style={{ textTransform: 'uppercase', letterSpacing: '.3em', fontSize: '0.75rem', marginBottom: '4px' }}>Bella Design</p>
@@ -661,7 +696,7 @@ export const Production = () => {
         {daySchedules.length > 0 ? (
           <>
             <div className="print-section">
-              <h3 style={{ margin: '0 0 8px', fontWeight: 700 }}>Produtos planeados</h3>
+              <h3 style={{ margin: '0 0 8px', fontWeight: 700 }}>Produtos planejados</h3>
               {daySchedules.map((schedule) => (
                 <div key={schedule.id} style={{ marginBottom: '24px' }}>
                   <h4 style={{ margin: '0 0 4px', fontWeight: 700 }}>{schedule.product?.name ?? 'Produto'}</h4>
@@ -671,13 +706,15 @@ export const Production = () => {
                       <thead>
                         <tr>
                           <th>Peça</th>
+                          <th>Medidas</th>
                           <th>Quantidade</th>
                         </tr>
                       </thead>
                       <tbody>
                         {schedule.parts.map((part) => (
-                          <tr key={`${schedule.id}-${part.name}`}>
+                          <tr key={part.id}>
                             <td>{part.name}</td>
+                            <td>{part.measurements || '—'}</td>
                             <td>{part.quantity}</td>
                           </tr>
                         ))}
@@ -697,13 +734,15 @@ export const Production = () => {
                   <thead>
                     <tr>
                       <th>Peça</th>
+                      <th>Medidas</th>
                       <th>Quantidade total</th>
                     </tr>
                   </thead>
                   <tbody>
                     {consolidatedParts.map((part) => (
-                      <tr key={part.name}>
+                      <tr key={part.key}>
                         <td>{part.name}</td>
+                        <td>{part.measurements || '—'}</td>
                         <td>{part.quantity}</td>
                       </tr>
                     ))}

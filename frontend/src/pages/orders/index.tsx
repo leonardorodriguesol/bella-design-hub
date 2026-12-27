@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
 import { OrderForm, type OrderFormValues } from '../../components/orders/OrderForm'
 import { IconActionButton } from '../../components/ui/IconActionButton'
@@ -6,6 +6,7 @@ import { useOrders } from '../../hooks/useOrders'
 import { useCustomers } from '../../hooks/useCustomers'
 import { useOrderMutations } from '../../hooks/useOrderMutations'
 import { useProducts } from '../../hooks/useProducts'
+import { formatCalendarDate, todayLocal } from '../../lib/dates'
 import { getHttpErrorMessage } from '../../lib/httpClient'
 import type { Order, OrderStatus, UpdateOrderInput } from '../../types/order'
 
@@ -64,10 +65,13 @@ export const Orders = () => {
     return customers.filter((customer) => customer.name.toLowerCase().includes(term))
   }, [customers, customerSearch])
 
+  const feedbackTimer = useRef<number>(undefined)
+
   const showMessage = (message: string, type: 'success' | 'error' = 'success') => {
     setFeedback(message)
     setFeedbackType(type)
-    setTimeout(() => setFeedback(null), 4000)
+    window.clearTimeout(feedbackTimer.current)
+    feedbackTimer.current = window.setTimeout(() => setFeedback(null), 4000)
   }
 
   const handleSelectCustomer = (customerId?: string) => {
@@ -79,24 +83,10 @@ export const Orders = () => {
     ? customerMap[filters.customerId] ?? 'Cliente selecionado'
     : 'Todos'
 
-  const normalizeDate = (value?: string) => {
-    if (!value) return undefined
-    const date = new Date(value)
-    if (Number.isNaN(date.getTime())) return undefined
-    return date.toISOString()
-  }
-
-  const formatDateForInput = (value?: string | null) => {
-    if (!value) return ''
-    const date = new Date(value)
-    if (Number.isNaN(date.getTime())) return ''
-    return date.toISOString().slice(0, 10)
-  }
-
   const isOrderOverdue = (order: Order) => {
-    if (!order.deliveryDate || order.status === 'Delivered') return false
-    const deliveryDate = new Date(order.deliveryDate)
-    return deliveryDate.getTime() < new Date().getTime()
+    if (!order.deliveryDate || order.status === 'Delivered' || order.status === 'Cancelled') return false
+    // só no dia seguinte à entrega
+    return order.deliveryDate.slice(0, 10) < todayLocal()
   }
 
   const getOrderStatusInfo = (order: Order) => {
@@ -121,25 +111,52 @@ export const Orders = () => {
   }, [data, filters.status])
 
   const showEmptyState = !isLoading && !error && displayedOrders.length === 0
-  const totalOrders = data?.length ?? 0
-  const activeProducts = useMemo(
-    () =>
-      (products ?? [])
-        .filter((product) => product.isActive)
-        .map((product) => ({
-          id: product.id,
-          name: product.name,
-          defaultSalePrice: product.defaultSalePrice,
-        })),
-    [products],
-  )
+  // ativos, mais os inativos que o pedido em edição já usa
+  const formProducts = useMemo(() => {
+    const usedIds = new Set(editingOrder?.items.map((item) => item.productId))
+    return (products ?? [])
+      .filter((product) => product.isActive || usedIds.has(product.id))
+      .map((product) => ({
+        id: product.id,
+        name: product.name,
+        defaultSalePrice: product.defaultSalePrice,
+        isActive: product.isActive,
+      }))
+  }, [products, editingOrder])
+
+  // memorizado: um objeto novo a cada renderização reiniciaria o formulário
+  const editDefaultValues = useMemo<OrderFormValues | undefined>(() => {
+    if (!editingOrder) return undefined
+
+    return {
+      customerId: editingOrder.customerId,
+      deliveryDate: editingOrder.deliveryDate?.slice(0, 10) ?? '',
+      status: editingOrder.status,
+      items: editingOrder.items.map((item) => ({
+        productId: item.productId ?? '',
+        description: item.description,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+      })),
+    }
+  }, [editingOrder])
+
+  const closeCreateModal = () => {
+    setCreateError(null)
+    setIsCreateOpen(false)
+  }
+
+  const closeEditModal = () => {
+    setUpdateError(null)
+    setEditingOrder(null)
+  }
 
   const handleCreate = async (values: OrderFormValues) => {
     setCreateError(null)
     try {
       await create.mutateAsync({
         customerId: values.customerId,
-        deliveryDate: normalizeDate(values.deliveryDate?.trim()),
+        deliveryDate: values.deliveryDate?.trim() || undefined,
         items: values.items.map((item) => ({
           productId: item.productId?.trim() ? item.productId : undefined,
           description: item.description,
@@ -148,21 +165,23 @@ export const Orders = () => {
         })),
       })
       showMessage('Pedido criado com sucesso!')
-      setIsCreateOpen(false)
+      closeCreateModal()
+      return true
     } catch (error) {
       const message = getHttpErrorMessage(error, 'Erro ao criar pedido.')
       setCreateError(message)
       showMessage(message, 'error')
+      return false
     }
   }
 
   const handleUpdate = async (values: OrderFormValues) => {
-    if (!editingOrder) return
+    if (!editingOrder) return false
     setUpdateError(null)
     try {
       const payload: UpdateOrderInput = {
         customerId: values.customerId,
-        deliveryDate: normalizeDate(values.deliveryDate?.trim()),
+        deliveryDate: values.deliveryDate?.trim() || undefined,
         status: (values.status as OrderStatus) ?? 'Pending',
         items: values.items.map((item) => ({
           productId: item.productId?.trim() ? item.productId : undefined,
@@ -174,11 +193,13 @@ export const Orders = () => {
 
       await update.mutateAsync({ id: editingOrder.id, payload })
       showMessage('Pedido atualizado com sucesso!')
-      setEditingOrder(null)
+      closeEditModal()
+      return true
     } catch (error) {
       const message = getHttpErrorMessage(error, 'Erro ao atualizar pedido.')
       setUpdateError(message)
       showMessage(message, 'error')
+      return false
     }
   }
 
@@ -186,7 +207,7 @@ export const Orders = () => {
     if (!window.confirm(`Deseja excluir o pedido ${order.code}?`)) return
     remove.mutate(order.id, {
       onSuccess: () => showMessage('Pedido removido com sucesso!'),
-      onError: () => showMessage('Erro ao remover pedido.', 'error'),
+      onError: (err) => showMessage(getHttpErrorMessage(err, 'Erro ao remover pedido.'), 'error'),
     })
   }
 
@@ -201,7 +222,7 @@ export const Orders = () => {
               Pedidos com filtros por cliente e status para leitura rápida da operação.
             </p>
             <p className="text-xs text-brand-400">
-              {isLoading ? 'Carregando pedidos...' : `${totalOrders.toLocaleString('pt-BR')} pedido(s) no total`}
+              {isLoading ? 'Carregando pedidos...' : `${displayedOrders.length.toLocaleString('pt-BR')} pedido(s) no total`}
             </p>
           </div>
 
@@ -351,7 +372,6 @@ export const Orders = () => {
 
             {!isLoading && !error &&
               displayedOrders.map((order) => {
-                const deliveryDate = order.deliveryDate ? new Date(order.deliveryDate) : null
                 const statusInfo = getOrderStatusInfo(order)
 
                 return (
@@ -366,7 +386,7 @@ export const Orders = () => {
                       {new Date(order.createdAt).toLocaleDateString('pt-BR')}
                     </td>
                     <td className="px-6 py-4 text-brand-600">
-                      {deliveryDate ? deliveryDate.toLocaleDateString('pt-BR') : '—'}
+                      {formatCalendarDate(order.deliveryDate)}
                     </td>
                     <td className="px-6 py-4 text-right text-sm">
                       <div className="flex justify-end gap-2">
@@ -425,8 +445,8 @@ export const Orders = () => {
       </div>
 
       {isCreateOpen && customers && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
-          <div className="w-full max-w-2xl rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
+        <div className="overlay fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
+          <div className="max-h-[calc(100%-2rem)] w-full max-w-2xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <p className="text-xs uppercase tracking-[0.4em] text-brand-400">Novo</p>
@@ -435,7 +455,7 @@ export const Orders = () => {
               <button
                 type="button"
                 className="text-sm font-semibold text-brand-500 hover:text-brand-700"
-                onClick={() => setIsCreateOpen(false)}
+                onClick={closeCreateModal}
               >
                 Fechar
               </button>
@@ -447,14 +467,14 @@ export const Orders = () => {
               </div>
             )}
 
-            <OrderForm customers={customers} products={activeProducts} onSubmit={handleCreate} isSubmitting={create.isPending} />
+            <OrderForm customers={customers} products={formProducts} onSubmit={handleCreate} isSubmitting={create.isPending} />
           </div>
         </div>
       )}
 
       {editingOrder && customers && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
-          <div className="w-full max-w-2xl rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
+        <div className="overlay fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
+          <div className="max-h-[calc(100%-2rem)] w-full max-w-2xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <p className="text-xs uppercase tracking-[0.4em] text-brand-400">Editar</p>
@@ -463,7 +483,7 @@ export const Orders = () => {
               <button
                 type="button"
                 className="text-sm font-semibold text-brand-500 hover:text-brand-700"
-                onClick={() => setEditingOrder(null)}
+                onClick={closeEditModal}
               >
                 Fechar
               </button>
@@ -477,18 +497,8 @@ export const Orders = () => {
 
             <OrderForm
               customers={customers}
-              defaultValues={{
-                customerId: editingOrder.customerId,
-                deliveryDate: formatDateForInput(editingOrder.deliveryDate),
-                status: editingOrder.status,
-                items: editingOrder.items.map((item) => ({
-                  productId: item.productId ?? '',
-                  description: item.description,
-                  quantity: item.quantity,
-                  unitPrice: item.unitPrice,
-                })),
-              }}
-              products={activeProducts}
+              defaultValues={editDefaultValues}
+              products={formProducts}
               onSubmit={handleUpdate}
               isSubmitting={update.isPending}
               showStatusField
@@ -498,7 +508,7 @@ export const Orders = () => {
       )}
 
       {selectedOrder && (
-        <div className="fixed inset-0 z-40 flex items-stretch justify-end bg-black/20">
+        <div className="overlay fixed inset-0 z-40 flex items-stretch justify-end bg-black/20">
           <div className="w-full max-w-md space-y-6 overflow-y-auto border-l border-brand-100 bg-white/95 p-6 shadow-2xl">
             <div className="flex items-start justify-between">
               <div>
@@ -528,26 +538,29 @@ export const Orders = () => {
                   {getOrderStatusInfo(selectedOrder).label}
                 </span>
               </div>
-              <div className="mt-4 flex flex-col gap-3">
-                {orderStatusOptions.map((status) => {
-                  const isReached =
-                    orderStatusOptions.findIndex((opt) => opt.value === status.value) <=
-                    orderStatusOptions.findIndex((opt) => opt.value === selectedOrder.status)
+              {/* pedido cancelado não tem etapas concluídas: basta o "Cancelado" acima */}
+              {selectedOrder.status !== 'Cancelled' && (
+                <div className="mt-4 flex flex-col gap-3">
+                  {orderStatusOptions.map((status) => {
+                    const isReached =
+                      orderStatusOptions.findIndex((opt) => opt.value === status.value) <=
+                      orderStatusOptions.findIndex((opt) => opt.value === selectedOrder.status)
 
-                  return (
-                    <div key={status.value} className="flex items-center gap-3">
-                      <span
-                        className={`h-3 w-3 rounded-full ${
-                          isReached ? 'bg-brand-500' : 'bg-brand-100'
-                        }`}
-                      />
-                      <span className={`text-sm ${isReached ? 'text-brand-700' : 'text-brand-300'}`}>
-                        {status.label}
-                      </span>
-                    </div>
-                  )
-                })}
-              </div>
+                    return (
+                      <div key={status.value} className="flex items-center gap-3">
+                        <span
+                          className={`h-3 w-3 rounded-full ${
+                            isReached ? 'bg-brand-500' : 'bg-brand-100'
+                          }`}
+                        />
+                        <span className={`text-sm ${isReached ? 'text-brand-700' : 'text-brand-300'}`}>
+                          {status.label}
+                        </span>
+                      </div>
+                    )
+                  })}
+                </div>
+              )}
             </div>
 
             <div className="grid gap-4 rounded-2xl border border-brand-100 bg-white p-4 shadow-sm text-sm md:grid-cols-2">
@@ -558,9 +571,7 @@ export const Orders = () => {
               <div>
                 <p className="text-brand-400">Entrega prevista</p>
                 <p className="text-brand-700">
-                  {selectedOrder.deliveryDate
-                    ? new Date(selectedOrder.deliveryDate).toLocaleDateString('pt-BR')
-                    : '—'}
+                  {formatCalendarDate(selectedOrder.deliveryDate)}
                 </p>
               </div>
               <div>

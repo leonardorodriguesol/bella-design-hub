@@ -20,9 +20,12 @@ export const queryClient = new QueryClient({
       gcTime: 5 * 60_000,
       retry: shouldRetry,
       refetchOnWindowFocus: false,
+      // o servidor é local: sem internet, o padrão deixaria a consulta parada
+      networkMode: 'always',
     },
     mutations: {
       retry: false,
+      networkMode: 'always',
     },
   },
 })

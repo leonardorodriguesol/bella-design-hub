@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
 import { CustomerForm } from '../../components/customers/CustomerForm'
 import { IconActionButton } from '../../components/ui/IconActionButton'
 import { useCustomerMutations } from '../../hooks/useCustomerMutations'
 import { useCustomers } from '../../hooks/useCustomers'
+import { getHttpErrorMessage } from '../../lib/httpClient'
 import type { Customer } from '../../types/customer'
 import type { CreateCustomerInput } from '../../types/customer'
 
@@ -15,6 +16,7 @@ export const Customers = () => {
   const [feedback, setFeedback] = useState<string | null>(null)
   const [feedbackType, setFeedbackType] = useState<'success' | 'error'>('success')
   const [nameFilter, setNameFilter] = useState('')
+  const [formError, setFormError] = useState<string | null>(null)
   const totalCustomers = data?.length ?? 0
 
   const filteredCustomers = useMemo(() => {
@@ -24,34 +26,67 @@ export const Customers = () => {
     return data.filter((customer) => customer.name.toLowerCase().includes(term))
   }, [data, nameFilter])
 
+  const feedbackTimer = useRef<number>(undefined)
+
   const showMessage = (message: string, type: 'success' | 'error' = 'success') => {
     setFeedback(message)
     setFeedbackType(type)
-    setTimeout(() => setFeedback(null), 4000)
+    window.clearTimeout(feedbackTimer.current)
+    feedbackTimer.current = window.setTimeout(() => setFeedback(null), 4000)
+  }
+
+  const closeCreateModal = () => {
+    setFormError(null)
+    setIsCreateOpen(false)
+  }
+
+  const closeEditModal = () => {
+    setFormError(null)
+    setEditingCustomer(null)
   }
 
   const handleCreate = async (values: CreateCustomerInput) => {
+    setFormError(null)
     try {
       await create.mutateAsync(values)
       showMessage('Cliente criado com sucesso!')
-      setIsCreateOpen(false)
-    } catch {
-      showMessage('Erro ao criar cliente.', 'error')
-      throw new Error('create failed')
+      closeCreateModal()
+      return true
+    } catch (err) {
+      const message = getHttpErrorMessage(err, 'Erro ao criar cliente.')
+      setFormError(message)
+      showMessage(message, 'error')
+      return false
     }
   }
 
   const handleUpdate = async (values: CreateCustomerInput) => {
-    if (!editingCustomer) return
+    if (!editingCustomer) return false
+    setFormError(null)
     try {
       await update.mutateAsync({ id: editingCustomer.id, payload: values })
       showMessage('Cliente atualizado com sucesso!')
-      setEditingCustomer(null)
-    } catch {
-      showMessage('Erro ao atualizar cliente.', 'error')
-      throw new Error('update failed')
+      closeEditModal()
+      return true
+    } catch (err) {
+      const message = getHttpErrorMessage(err, 'Erro ao atualizar cliente.')
+      setFormError(message)
+      showMessage(message, 'error')
+      return false
     }
   }
+
+  // memorizado: um objeto novo a cada renderização reiniciaria o formulário
+  const editDefaultValues = useMemo<CreateCustomerInput | undefined>(() => {
+    if (!editingCustomer) return undefined
+
+    return {
+      name: editingCustomer.name,
+      email: editingCustomer.email ?? undefined,
+      phone: editingCustomer.phone ?? undefined,
+      address: editingCustomer.address ?? undefined,
+    }
+  }, [editingCustomer])
 
   const handleDelete = (customer: Customer) => {
     if (!window.confirm(`Deseja excluir ${customer.name}?`)) {
@@ -60,7 +95,7 @@ export const Customers = () => {
 
     remove.mutate(customer.id, {
       onSuccess: () => showMessage('Cliente removido com sucesso!'),
-      onError: () => showMessage('Erro ao remover cliente.', 'error'),
+      onError: (err) => showMessage(getHttpErrorMessage(err, 'Erro ao remover cliente.'), 'error'),
     })
   }
 
@@ -209,8 +244,8 @@ export const Customers = () => {
       </div>
 
       {editingCustomer && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
-          <div className="w-full max-w-xl rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
+        <div className="overlay fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
+          <div className="max-h-[calc(100%-2rem)] w-full max-w-xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <p className="text-xs uppercase tracking-[0.4em] text-brand-400">Editar</p>
@@ -219,19 +254,20 @@ export const Customers = () => {
               <button
                 type="button"
                 className="text-sm font-semibold text-brand-500 hover:text-brand-700"
-                onClick={() => setEditingCustomer(null)}
+                onClick={closeEditModal}
               >
                 Fechar
               </button>
             </div>
 
+            {formError && (
+              <div className="mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-600">
+                {formError}
+              </div>
+            )}
+
             <CustomerForm
-              defaultValues={{
-                name: editingCustomer.name,
-                email: editingCustomer.email ?? undefined,
-                phone: editingCustomer.phone ?? undefined,
-                address: editingCustomer.address ?? undefined,
-              }}
+              defaultValues={editDefaultValues}
               onSubmit={handleUpdate}
               isSubmitting={update.isPending}
             />
@@ -240,8 +276,8 @@ export const Customers = () => {
       )}
 
       {isCreateOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
-          <div className="w-full max-w-xl rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
+        <div className="overlay fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
+          <div className="max-h-[calc(100%-2rem)] w-full max-w-xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <p className="text-xs uppercase tracking-[0.4em] text-brand-400">Novo</p>
@@ -250,11 +286,17 @@ export const Customers = () => {
               <button
                 type="button"
                 className="text-sm font-semibold text-brand-500 hover:text-brand-700"
-                onClick={() => setIsCreateOpen(false)}
+                onClick={closeCreateModal}
               >
                 Fechar
               </button>
             </div>
+
+            {formError && (
+              <div className="mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-600">
+                {formError}
+              </div>
+            )}
 
             <CustomerForm onSubmit={handleCreate} isSubmitting={create.isPending} />
           </div>

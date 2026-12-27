@@ -12,7 +12,10 @@ const orderSchema = z.object({
       z.object({
         productId: z.string().optional(),
         description: z.string().min(2, 'Descrição obrigatória'),
-        quantity: z.number().min(1, 'Quantidade mínima 1'),
+        quantity: z
+          .number({ error: 'Informe um número inteiro' })
+          .int('Informe um número inteiro')
+          .min(1, 'Quantidade mínima 1'),
         unitPrice: z.number().min(0.01, 'Valor mínimo R$ 0,01'),
       }),
     )
@@ -23,9 +26,9 @@ export type OrderFormValues = z.infer<typeof orderSchema>
 
 interface OrderFormProps {
   customers: { id: string; name: string }[]
-  products?: { id: string; name: string; defaultSalePrice: number }[]
+  products?: { id: string; name: string; defaultSalePrice: number; isActive: boolean }[]
   defaultValues?: OrderFormValues
-  onSubmit: (values: OrderFormValues) => Promise<void> | void
+  onSubmit: (values: OrderFormValues) => Promise<boolean | void> | void
   isSubmitting?: boolean
   showStatusField?: boolean
 }
@@ -75,7 +78,7 @@ export const OrderForm = ({
   }
 
   const handleFormSubmit = async (values: OrderFormValues) => {
-    await onSubmit({
+    const saved = await onSubmit({
       ...values,
       items: values.items.map((item) => ({
         ...item,
@@ -83,7 +86,7 @@ export const OrderForm = ({
       })),
     })
 
-    if (!defaultValues) {
+    if (saved !== false && !defaultValues) {
       reset({
         customerId: '',
         deliveryDate: '',
@@ -94,13 +97,15 @@ export const OrderForm = ({
   }
 
   return (
-    <form className="space-y-6" onSubmit={handleSubmit(handleFormSubmit)}>
+    <form noValidate className="space-y-6" onSubmit={handleSubmit(handleFormSubmit)}>
       <div className="grid gap-4 md:grid-cols-2">
         <label className="text-sm text-brand-600">
           <span className="mb-1 block font-semibold text-brand-700">Cliente*</span>
           <select
             className="w-full rounded-xl border border-brand-100 px-4 py-2 text-sm text-brand-700 focus:border-brand-500 focus:outline-none"
             {...register('customerId')}
+            // o servidor não troca o cliente de um pedido
+            disabled={Boolean(defaultValues)}
           >
             <option value="">Selecione um cliente</option>
             {customers.map((customer) => (
@@ -169,7 +174,7 @@ export const OrderForm = ({
                 <option value="">Item avulso</option>
                 {products?.map((product) => (
                   <option key={product.id} value={product.id}>
-                    {product.name}
+                    {product.isActive ? product.name : `${product.name} (inativo)`}
                   </option>
                 ))}
               </select>
@@ -180,7 +185,7 @@ export const OrderForm = ({
               <input
                 className="w-full rounded-xl border border-brand-100 px-3 py-2 text-sm text-brand-700 placeholder:text-brand-200 focus:border-brand-500 focus:outline-none"
                 {...register(`items.${index}.description` as const)}
-                placeholder="Convite floral"
+                placeholder="Mesa de jantar"
               />
               {errors.items?.[index]?.description && (
                 <p className="text-xs text-brand-600">{errors.items[index]?.description?.message}</p>

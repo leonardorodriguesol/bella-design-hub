@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "sqlite",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "6",
+      "when": 1798321658203,
+      "tag": "0000_tranquil_odin",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1798322405500,
+      "tag": "0001_bored_rawhide_kid",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1798323179271,
+      "tag": "0002_cheerful_wallflower",
+      "breakpoints": true
+    }
+  ]
+}

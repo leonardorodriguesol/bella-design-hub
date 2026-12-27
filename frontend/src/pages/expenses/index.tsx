@@ -1,9 +1,10 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 
 import { ExpenseForm, type ExpenseFormValues } from '../../components/expenses/ExpenseForm'
 import { IconActionButton } from '../../components/ui/IconActionButton'
 import { useExpenses } from '../../hooks/useExpenses'
 import { useExpenseMutations } from '../../hooks/useExpenseMutations'
+import { formatCalendarDate, getMonthRange, todayLocal } from '../../lib/dates'
 import { getHttpErrorMessage } from '../../lib/httpClient'
 import type { Expense, ExpenseCategory } from '../../types/expense'
 
@@ -15,47 +16,15 @@ const categoryOptions: { label: string; value: ExpenseCategory }[] = [
   { label: 'Outros', value: 'Other' },
 ]
 
-const getMonthOptions = (count: number) => {
-  const now = new Date()
-  return Array.from({ length: count }).map((_, index) => {
-    const date = new Date(now.getFullYear(), now.getMonth() - index, 1)
-    return {
-      month: date.getMonth(),
-      year: date.getFullYear(),
-      label: date.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' }),
-      value: `${date.getFullYear()}-${date.getMonth()}`,
-    }
-  })
-}
-
-const formatDateInput = (value?: string | null) => {
-  if (!value) return ''
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return ''
-  return date.toISOString().slice(0, 10)
-}
-
-const normalizeDate = (value?: string) => {
-  if (!value) return undefined
-  const date = new Date(value)
-  if (Number.isNaN(date.getTime())) return undefined
-  return date.toISOString()
-}
-
 export const Expenses = () => {
-  const monthOptions = useMemo(() => getMonthOptions(12), [])
-  const [selectedMonth, setSelectedMonth] = useState(() => ({
-    month: new Date().getMonth(),
-    year: new Date().getFullYear(),
-  }))
+  const [selectedMonth, setSelectedMonth] = useState(() => todayLocal().slice(0, 7))
   const [selectedCategory, setSelectedCategory] = useState<ExpenseCategory | ''>('')
   const filters = useMemo(() => {
-    const startDate = new Date(Date.UTC(selectedMonth.year, selectedMonth.month, 1, 0, 0, 0, 0)).toISOString()
-    const endDate = new Date(Date.UTC(selectedMonth.year, selectedMonth.month + 1, 0, 23, 59, 59, 999)).toISOString()
+    const { end } = getMonthRange(selectedMonth)
 
     return {
-      startDate,
-      endDate,
+      startDate: `${selectedMonth}-01`,
+      endDate: `${selectedMonth}-${end.getDate()}`,
       category: selectedCategory || undefined,
     }
   }, [selectedCategory, selectedMonth])
@@ -71,14 +40,18 @@ export const Expenses = () => {
     if (!data) return 0
     return data.reduce((sum, expense) => sum + expense.amount, 0)
   }, [data])
-  const selectedMonthLabel =
-    monthOptions.find((option) => option.month === selectedMonth.month && option.year === selectedMonth.year)?.label ??
-    ''
+  const selectedMonthLabel = getMonthRange(selectedMonth).start.toLocaleDateString('pt-BR', {
+    month: 'long',
+    year: 'numeric',
+  })
+
+  const feedbackTimer = useRef<number>(undefined)
 
   const showMessage = (message: string, type: 'success' | 'error' = 'success') => {
     setFeedback(message)
     setFeedbackType(type)
-    setTimeout(() => setFeedback(null), 4000)
+    window.clearTimeout(feedbackTimer.current)
+    feedbackTimer.current = window.setTimeout(() => setFeedback(null), 4000)
   }
 
   const handleCreate = async (values: ExpenseFormValues) => {
@@ -88,20 +61,22 @@ export const Expenses = () => {
         description: values.description,
         amount: values.amount,
         category: values.category as ExpenseCategory,
-        expenseDate: normalizeDate(values.expenseDate) ?? new Date().toISOString(),
+        expenseDate: values.expenseDate,
         notes: values.notes?.trim() ? values.notes.trim() : undefined,
       })
       showMessage('Despesa criada com sucesso!')
       setIsCreateOpen(false)
+      return true
     } catch (err) {
       const message = getHttpErrorMessage(err, 'Erro ao criar despesa.')
       setFormError(message)
       showMessage(message, 'error')
+      return false
     }
   }
 
   const handleUpdate = async (values: ExpenseFormValues) => {
-    if (!editingExpense) return
+    if (!editingExpense) return false
     setFormError(null)
     try {
       await update.mutateAsync({
@@ -110,24 +85,39 @@ export const Expenses = () => {
           description: values.description,
           amount: values.amount,
           category: values.category as ExpenseCategory,
-          expenseDate: normalizeDate(values.expenseDate) ?? editingExpense.expenseDate,
+          expenseDate: values.expenseDate,
           notes: values.notes?.trim() ? values.notes.trim() : undefined,
         },
       })
       showMessage('Despesa atualizada com sucesso!')
       setEditingExpense(null)
+      return true
     } catch (err) {
       const message = getHttpErrorMessage(err, 'Erro ao atualizar despesa.')
       setFormError(message)
       showMessage(message, 'error')
+      return false
     }
   }
+
+  // memorizado: um objeto novo a cada renderização reiniciaria o formulário
+  const editDefaultValues = useMemo<ExpenseFormValues | undefined>(() => {
+    if (!editingExpense) return undefined
+
+    return {
+      description: editingExpense.description,
+      amount: editingExpense.amount,
+      category: editingExpense.category,
+      expenseDate: editingExpense.expenseDate.slice(0, 10),
+      notes: editingExpense.notes ?? '',
+    }
+  }, [editingExpense])
 
   const handleDelete = (expense: Expense) => {
     if (!window.confirm(`Deseja remover a despesa "${expense.description}"?`)) return
     remove.mutate(expense.id, {
       onSuccess: () => showMessage('Despesa removida com sucesso!'),
-      onError: () => showMessage('Erro ao remover despesa.', 'error'),
+      onError: (err) => showMessage(getHttpErrorMessage(err, 'Erro ao remover despesa.'), 'error'),
     })
   }
 
@@ -170,22 +160,14 @@ export const Expenses = () => {
         <div className="grid gap-4 md:grid-cols-2">
           <label className="text-sm text-brand-500">
             <span className="mb-1 block font-medium text-brand-700">Mês</span>
-            <select
+            <input
+              type="month"
               className="w-full rounded-xl border border-brand-100 bg-white px-4 py-2 text-sm text-brand-700 focus:border-brand-500 focus:outline-none"
-              value={`${selectedMonth.year}-${selectedMonth.month}`}
-              onChange={(event) =>
-                setSelectedMonth(() => {
-                  const [year, month] = event.target.value.split('-').map(Number)
-                  return { year, month }
-                })
-              }
-            >
-              {monthOptions.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              value={selectedMonth}
+              onChange={(event) => {
+                if (event.target.value) setSelectedMonth(event.target.value)
+              }}
+            />
           </label>
 
           <label className="text-sm text-brand-500">
@@ -251,7 +233,7 @@ export const Expenses = () => {
                     {categoryOptions.find((opt) => opt.value === expense.category)?.label ?? expense.category}
                   </td>
                   <td className="px-6 py-4 text-brand-600">
-                    {new Date(expense.expenseDate).toLocaleDateString('pt-BR')}
+                    {formatCalendarDate(expense.expenseDate)}
                   </td>
                   <td className="px-6 py-4 text-brand-500">{expense.notes ? expense.notes : '—'}</td>
                   <td className="px-6 py-4 text-right text-brand-700">
@@ -299,8 +281,8 @@ export const Expenses = () => {
       </div>
 
       {isCreateOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
-          <div className="w-full max-w-xl rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
+        <div className="overlay fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
+          <div className="max-h-[calc(100%-2rem)] w-full max-w-xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <p className="text-xs uppercase tracking-[0.4em] text-brand-400">Nova</p>
@@ -330,8 +312,8 @@ export const Expenses = () => {
       )}
 
       {editingExpense && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
-          <div className="w-full max-w-xl rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
+        <div className="overlay fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
+          <div className="max-h-[calc(100%-2rem)] w-full max-w-xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <p className="text-xs uppercase tracking-[0.4em] text-brand-400">Editar</p>
@@ -357,13 +339,7 @@ export const Expenses = () => {
 
             <ExpenseForm
               categories={categoryOptions}
-              defaultValues={{
-                description: editingExpense.description,
-                amount: editingExpense.amount,
-                category: editingExpense.category,
-                expenseDate: formatDateInput(editingExpense.expenseDate),
-                notes: editingExpense.notes ?? '',
-              }}
+              defaultValues={editDefaultValues}
               onSubmit={handleUpdate}
               isSubmitting={update.isPending}
             />

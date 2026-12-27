@@ -1,0 +1,229 @@
+# Push em qualquer branch: build e testes.
+# Tag v* (ex.: v1.0.0): build e testes, instalador e Release.
+# Passo a passo em docs/desenvolvimento.md, seção "Pipeline e versões".
+name: Pipeline
+
+on:
+  push:
+    branches: ['**']
+    tags: ['v*']
+
+permissions:
+  contents: read
+
+# push novo na mesma branch cancela a execução anterior; na main e em tags, nada é cancelado
+concurrency:
+  group: pipeline-${{ github.ref == 'refs/heads/main' && github.run_id || github.ref }}
+  cancel-in-progress: ${{ github.ref_type == 'branch' }}
+
+env:
+  NODE_VERSION: 24
+
+# o "if" dos passos mostra todos os erros de uma vez: um passo que falha não impede os seguintes
+jobs:
+  frontend:
+    name: Telas
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            shared/package-lock.json
+            frontend/package-lock.json
+      - name: Instalar dependências
+        id: deps
+        run: |
+          npm ci --prefix shared
+          npm ci --prefix frontend
+      - name: Lint
+        run: npm run lint --prefix frontend
+      - name: Tipos e build
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run build --prefix frontend
+      - name: Testes
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm test --prefix frontend
+
+  server:
+    name: Servidor
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: |
+            shared/package-lock.json
+            server/package-lock.json
+      - name: Instalar dependências
+        id: deps
+        run: |
+          npm ci --prefix shared
+          npm ci --prefix server
+      - name: Tipos do shared
+        run: npm run typecheck --prefix shared
+      - name: Tipos do servidor
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run typecheck --prefix server
+      - name: Lint
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run lint --prefix server
+      - name: Testes
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm test --prefix server
+
+  desktop:
+    name: Desktop
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
+          cache-dependency-path: '*/package-lock.json'
+      - name: Instalar dependências
+        id: deps
+        run: |
+          npm ci --prefix shared
+          npm ci --prefix server
+          npm ci --prefix frontend
+          npm ci --prefix desktop
+      - name: Tipos
+        run: npm run typecheck --prefix desktop
+      - name: Lint
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run lint --prefix desktop
+      - name: Build
+        if: ${{ !cancelled() && steps.deps.outcome == 'success' }}
+        run: npm run build --prefix desktop
+
+  version:
+    name: Versão
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      number: ${{ steps.read.outputs.number }}
+    steps:
+      - name: Ler a versão da tag
+        id: read
+        env:
+          TAG: ${{ github.ref_name }}
+        run: |
+          n='(0|[1-9][0-9]*)'
+          if [[ ! "$TAG" =~ ^v$n\.$n\.$n(-[a-z]+\.$n)?$ ]]; then
+            echo "::error::Tag inválida: $TAG. Use v1.0.0 ou, para um pré-lançamento, v1.0.0-beta.1."
+            exit 1
+          fi
+          echo "number=${TAG#v}" >> "$GITHUB_OUTPUT"
+
+  installer:
+    name: Instalador
+    if: github.ref_type == 'tag'
+    needs: [frontend, server, desktop, version]
+    runs-on: windows-latest
+    timeout-minutes: 20
+    env:
+      VERSION: ${{ needs.version.outputs.number }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      # sem cache: o que vai para o usuário é baixado de novo
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          package-manager-cache: false
+      - name: Instalar dependências
+        shell: bash
+        run: |
+          npm ci --prefix shared
+          npm ci --prefix server
+          npm ci --prefix frontend
+          npm ci --prefix desktop
+      - name: Gerar o instalador
+        shell: bash
+        working-directory: desktop
+        run: npm run package -- "-c.extraMetadata.version=$VERSION"
+      - name: Instalar e testar a abertura
+        shell: pwsh
+        timeout-minutes: 5
+        run: |
+          $setup = "desktop/release/Bella-Design-Hub-Setup-$env:VERSION.exe"
+          $install = Start-Process $setup -ArgumentList '/S' -Wait -PassThru
+          if ($install.ExitCode -ne 0) { throw "O instalador terminou com o código $($install.ExitCode)." }
+
+          $installed = Get-ItemProperty 'HKCU:\Software\Microsoft\Windows\CurrentVersion\Uninstall\*' |
+            Where-Object { $_.DisplayName -like 'Bella Design Hub*' }
+          if ($installed.DisplayVersion -ne $env:VERSION) {
+            throw "Versão instalada: '$($installed.DisplayVersion)'. Esperada: '$env:VERSION'."
+          }
+
+          $program = "$env:LOCALAPPDATA/Programs/bella-design-hub/Bella Design Hub.exe"
+          $smoke = Start-Process $program -ArgumentList '--smoke-test' -Wait -PassThru
+          if ($smoke.ExitCode -ne 0) {
+            Get-Content "$([IO.Path]::GetTempPath())bella-design-hub-smoke-test.log" -ErrorAction Continue
+            throw "O programa instalado não passou no teste de abertura (código $($smoke.ExitCode))."
+          }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: installer
+          # o latest.yml diz ao programa instalado qual é a versão nova; o blockmap permite baixar só o que mudou
+          path: |
+            desktop/release/Bella-Design-Hub-Setup-${{ env.VERSION }}.exe
+            desktop/release/Bella-Design-Hub-Setup-${{ env.VERSION }}.exe.blockmap
+            desktop/release/latest.yml
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
+
+  release:
+    name: Release
+    if: github.ref_type == 'tag'
+    needs: [version, installer]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: installer
+      - name: Publicar o instalador
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ github.ref_name }}
+          VERSION: ${{ needs.version.outputs.number }}
+        run: |
+          file="Bella-Design-Hub-Setup-$VERSION.exe"
+          files=("$file" "$file.blockmap")
+          prerelease=()
+          if [[ "$VERSION" == *-* ]]; then prerelease=(--prerelease); fi
+
+          if error=$(gh api "repos/$GH_REPO/releases/tags/$TAG" --silent 2>&1); then
+            # criada na tela do GitHub: título e notas ficam como estão
+            if (( ${#prerelease[@]} )); then gh release edit "$TAG" --prerelease; fi
+            gh release upload "$TAG" "${files[@]}" --clobber
+            # por último: é ele que avisa os programas instalados
+            gh release upload "$TAG" latest.yml --clobber
+          elif [[ "$error" == *"HTTP 404"* ]]; then
+            gh release create "$TAG" "${files[@]}" latest.yml --verify-tag --title "$TAG" --generate-notes "${prerelease[@]}"
+          else
+            echo "::error::Não foi possível consultar a Release: $error"
+            exit 1
+          fi

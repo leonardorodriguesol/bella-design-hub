@@ -13,7 +13,11 @@ export const useOrderMutations = () => {
 
   const update = useMutation({
     mutationFn: ({ id, payload }: { id: string; payload: UpdateOrderInput }) => ordersApi.update(id, payload),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: ['orders'] }),
+    // as ordens de serviço trazem os dados do pedido
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['serviceOrders'] })
+      return queryClient.invalidateQueries({ queryKey: ['orders'] })
+    },
   })
 
   const remove = useMutation({

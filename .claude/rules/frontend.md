@@ -9,5 +9,5 @@ paths:
 - Formulários: React Hook Form com Zod (`zodResolver`).
 - Erros para o usuário: `getHttpErrorMessage` de `lib/httpClient.ts`.
 - Sem `any`. Estilo com Tailwind, seguindo a tela vizinha.
-- Testes em `frontend/tests/`, com Vitest, Testing Library e MSW.
+- Testes em `frontend/tests/`, com Vitest e Testing Library.
 - As páginas são longas (até ~970 linhas): busque o trecho antes de ler o arquivo inteiro.
