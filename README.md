@@ -1,6 +1,6 @@
 # Bella Design Hub
 
-Plataforma da marcenaria Bella Design para operação comercial, ordens de serviço, produção e financeiro em uma única interface. O projeto combina API REST em .NET 8, SPA React e infraestrutura com Docker Compose.
+Sistema da marcenaria Bella Design para operação comercial, ordens de serviço, produção e financeiro em uma única interface. É um programa instalável para Windows: funciona sem internet e guarda os dados no próprio computador.
 
 ## Funcionalidades da aplicação
 
@@ -14,7 +14,7 @@ Plataforma da marcenaria Bella Design para operação comercial, ordens de servi
 - **Ordens de serviço**:
   - Geração a partir de um pedido existente.
   - Inclusão de itens adicionais de serviço.
-  - CRUD completo e atualização de status.
+  - CRUD completo.
   - Visualização detalhada e impressão em 2 vias (com dados do cliente, itens e assinatura).
 - **Despesas**:
   - CRUD completo.
@@ -29,41 +29,33 @@ Plataforma da marcenaria Bella Design para operação comercial, ordens de servi
   - Visão mensal de caixa.
   - Faturamento calculado pelos pedidos entregues no mês.
   - Resultado (receita - despesas) e resumo por período.
+- **Backup**: cópia automática diária, exportação e restauração pelo menu Arquivo.
 
 ## Arquitetura
 
-| Camada | Stack | Responsabilidade |
-|--------|-------|------------------|
-| Backend | ASP.NET Core 8 + EF Core + PostgreSQL | API REST para clientes, pedidos, ordens de serviço, despesas, produtos e produção. |
-| Frontend | React 19 + Vite + TypeScript + React Query + Tailwind CSS | SPA com módulos operacionais e formulários validados com React Hook Form + Zod. |
-| Infra | Docker Compose + GitHub Actions | Orquestração local (API, frontend, banco) e pipelines de build/teste/publicação de imagens. |
+| Pasta | Stack | Responsabilidade |
+|-------|-------|------------------|
+| `frontend/` | React 19, Vite, TypeScript, React Query e Tailwind CSS | Telas e formulários, validados com React Hook Form e Zod. |
+| `server/` | Hono, Drizzle e SQLite (`better-sqlite3`) | API REST, regras de negócio, migrações e backup. |
+| `shared/` | Zod | Schemas do servidor e tipos usados também pelas telas. |
+| `desktop/` | Electron, esbuild e electron-builder | Janela, menu e instalador. |
 
-Estrutura:
+O programa abre o servidor em uma porta livre de `127.0.0.1`, e a janela fala com ele por HTTP. Cada pasta tem as próprias dependências.
 
-```text
-backend/   API .NET (Domain, Application, Infrastructure, Api)
-frontend/  SPA React (Vite + TypeScript)
-infra/     Docker Compose, SQL de seed e utilitários
-```
+> **Uso em rede:** o servidor só atende o próprio computador, porque o sistema não tem login. Antes de abrir o acesso para outros computadores, é obrigatório ter login e HTTPS.
 
-## Backend
+## Servidor
 
-- **Camadas**: `Domain`, `Application`, `Infrastructure` e `Api`.
+- **Módulos**: `server/src/modules/<modulo>/`, com rotas, serviço, regras e testes.
 - **Endpoints REST**:
   - `api/customers`: CRUD de clientes.
   - `api/orders`: CRUD de pedidos + filtros (`customerId`, `status`, `createdFrom`, `createdTo`).
-  - `api/serviceOrders`: CRUD de ordens de serviço + filtros (`customerId`, `orderId`, `status`, `scheduledFrom`, `scheduledTo`) + `PATCH /status`.
+  - `api/serviceOrders`: CRUD de ordens de serviço + filtros (`customerId`, `orderId`, `status`, `scheduledFrom`, `scheduledTo`) + `PATCH /{id}/status`.
   - `api/expenses`: CRUD de despesas + filtros (`startDate`, `endDate`, `category`).
   - `api/products`: CRUD de produtos e peças.
-  - `api/productionSchedules`: CRUD de planejamento de produção + filtros (`scheduledDate`, `startDate`, `endDate`, `status`) + `PATCH /status`.
-- **Infra de dados**:
-  - Migrações aplicadas automaticamente na inicialização da API.
-  - Script de seed em `infra/sql/seed-data.sql`.
-- **Observabilidade e runtime**:
-  - Health check em `/health`.
-  - Swagger habilitado em ambiente de desenvolvimento.
-  - CORS por `Cors__AllowedOrigins` (origens separadas por `;`), com fallback local fora de produção.
-  - Migrações automáticas controladas por `Database__ApplyMigrationsOnStartup`.
+  - `api/productionSchedules`: criação, consulta e exclusão do planejamento + filtros (`scheduledDate`, `startDate`, `endDate`, `status`) + `PATCH /{id}/status`.
+- **Health check** em `/health`.
+- **Migrações** aplicadas ao iniciar. Para criar uma: altere `server/src/db/schema.ts` e rode `npm run db:generate` em `server/`. Nunca edite uma migração que já existe.
 
 ## Frontend
 
@@ -82,78 +74,87 @@ infra/     Docker Compose, SQL de seed e utilitários
   - Tabelas com filtros e estados de carregamento/erro.
   - Impressão dedicada para OS e plano de produção.
 
-## Como rodar localmente
+## Como rodar em desenvolvimento
 
-### Pré-requisitos
+Pré-requisitos: Windows e Node.js 24 com npm.
 
-- .NET SDK 8.0
-- Node.js 20+ e npm
-- Docker (opcional)
-
-### Backend
+Instale as dependências de cada pasta:
 
 ```bash
-cd backend
-dotnet restore BellaDesignHub.sln
-dotnet run --project src/BellaDesignHub.Api/BellaDesignHub.Api.csproj
+npm ci --prefix shared
+npm ci --prefix server
+npm ci --prefix frontend
+npm ci --prefix desktop
 ```
 
-Para aplicar migrações manualmente:
+Para trabalhar nas telas e na API, use dois terminais:
 
 ```bash
-cd backend
-dotnet ef database update --project src/BellaDesignHub.Infrastructure/BellaDesignHub.Infrastructure.csproj --startup-project src/BellaDesignHub.Api/BellaDesignHub.Api.csproj
+npm run dev --prefix server
+npm run dev --prefix frontend
 ```
 
-Comportamento de startup da API:
+Abra `http://localhost:5173`. O Vite encaminha `/api` para o servidor, em `http://127.0.0.1:3001`. O banco de desenvolvimento fica em `server/data/dev.db`.
 
-- `Development`: se `Cors__AllowedOrigins` não estiver configurada, usa fallback local seguro (`http://localhost:5173`, `http://127.0.0.1:5173`, `http://localhost:4173`, `http://127.0.0.1:4173`).
-- `Production`: falha na inicialização se `Cors__AllowedOrigins` não estiver configurada.
-- Migrações automáticas:
-  - padrão `true` em `Development`;
-  - padrão `false` em `Production` e demais ambientes;
-  - pode ser forçado por `Database__ApplyMigrationsOnStartup=true|false`.
-
-### Frontend
+Para preencher o banco com dados fictícios:
 
 ```bash
-cd frontend
-npm install
-VITE_API_BASE_URL=http://localhost:8080 npm run dev
+npm run seed --prefix server
 ```
 
-## Testes
+Se o banco já tiver dados, o comando não grava nada. `npm run seed --prefix server -- --limpar` apaga o que existe e grava de novo.
 
-- Backend: `cd backend && dotnet test BellaDesignHub.sln`
-- Frontend: `cd frontend && npm run test`
-
-## Docker Compose
+Para abrir na janela do programa:
 
 ```bash
-cd infra
-docker compose up --build
+npm start --prefix desktop
 ```
 
-Serviços:
+Os dados dessa janela ficam em `%APPDATA%\Bella Design Hub (desenvolvimento)`, separados dos do programa instalado.
 
-- API: `http://localhost:8080`
-- Frontend: `http://localhost:4173`
-- Postgres: `localhost:5432` (`postgres` / `postgres`)
+## Verificação
 
-## Variáveis de ambiente
+```bash
+node scripts/verificar.mjs         # só o que mudou
+node scripts/verificar.mjs --tudo  # tudo, incluindo o instalador
+```
 
-| Variável | Contexto | Exemplo |
-|----------|----------|---------|
-| `ConnectionStrings__DefaultConnection` | API | `Host=postgres;Port=5432;Database=bella_design_hub;Username=postgres;Password=postgres` |
-| `Cors__AllowedOrigins` | API | `http://localhost:4173;http://localhost:5173` |
-| `Database__ApplyMigrationsOnStartup` | API | `false` (produção) / `true` (desenvolvimento) |
-| `VITE_API_BASE_URL` | Frontend | `http://localhost:8080` |
-| `BELLAHUB_BACKEND_IMAGE` | Docker Compose | `usuario/bella-design-hub-backend:latest` |
-| `BELLAHUB_FRONT_IMAGE` | Docker Compose | `usuario/bella-design-hub-frontend:latest` |
+O script roda tipos, lint e testes. `NÃO VERIFICADO` quer dizer que aquele item não foi conferido.
 
-## CI/CD
+## Instalador
+
+```bash
+npm run package --prefix desktop
+```
+
+O arquivo sai em `desktop/release/Bella-Design-Hub-Setup-<versão>.exe`. Feche o VS Code antes: ele pode prender arquivos de um pacote anterior e causar o erro `EBUSY`. A versão é a de `desktop/package.json`; aumente-a a cada entrega.
+
+- A instalação é só para o usuário atual do Windows e não pede administrador.
+- O instalador não tem assinatura digital, então o Windows pode mostrar um aviso do SmartScreen. Clique em **Mais informações** e em **Executar assim mesmo**.
+- Para atualizar, feche o programa e execute o instalador novo. Os dados são mantidos ao atualizar e ao desinstalar.
+
+## Dados e backup
+
+Tudo fica em `%APPDATA%\Bella Design Hub`:
+
+| Caminho | Conteúdo |
+|---------|----------|
+| `bella-design-hub.db` | Banco de dados |
+| `bella-design-hub.log` | Registro de erros |
+| `backups/bella-AAAA-MM-DD.db` | Cópia automática, uma por dia (ficam as 7 mais novas) |
+| `backups/antes-de-atualizar-*.db` | Cópia feita antes de atualizar o banco (ficam as 3 mais novas) |
+| `backups/antes-de-restaurar-*.db` | Dados que estavam em uso antes de uma restauração (ficam as 3 mais novas) |
+
+No menu **Arquivo**:
+
+- **Exportar backup...** grava uma cópia onde você escolher.
+- **Restaurar backup...** troca os dados atuais pelos do backup e reinicia o programa.
+
+As cópias automáticas ficam no mesmo disco e não protegem contra defeito ou roubo do computador. Exporte um backup de vez em quando para um pendrive ou para a nuvem. O arquivo tem dados de clientes e não é protegido por senha.
+
+## CI
 
 Workflows no GitHub Actions:
 
-- `backend-ci.yml`: restore, build, testes com cobertura e publish da imagem backend.
-- `frontend-ci.yml`: lint, build, testes e publish da imagem frontend.
+- `server-ci.yml`: tipos, lint e testes do servidor; no Windows, gera o pacote e testa a abertura.
+- `frontend-ci.yml`: lint, build e testes das telas.

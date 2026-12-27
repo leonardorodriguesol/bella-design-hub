@@ -14,7 +14,7 @@ Se o plano tiver pergunta em aberto ou não bater mais com o código, pare e exp
 Comece pela primeira parte sem `[x]`.
 
 ## 2. Preparar a branch
-Nunca implemente na `main`: push nela publica as imagens Docker.
+Nunca implemente na `main`.
 1. Rode `git status --short --branch`.
 2. **Já está na branch do plano:** continue nela. Mudanças sem commit são das partes anteriores.
 3. **A branch do plano já existe:** `git switch <branch>`.

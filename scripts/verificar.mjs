@@ -118,25 +118,17 @@ async function packageDesktop() {
   return [build, result]
 }
 
-async function checkBackend() {
-  const sdks = spawnSync('dotnet', ['--list-sdks'], { encoding: 'utf8' })
-  if (sdks.error || !sdks.stdout.trim()) return [notVerified('backend: compilação e testes', 'SDK do .NET não instalado; só o CI do GitHub confere')]
-  return [await run('backend: compilação e testes', 'dotnet', ['test', 'BellaDesignHub.sln', '--nologo', '--verbosity', 'quiet'], path.join(root, 'backend'))]
-}
-
 const files = everything ? [] : changedFiles()
 const inFrontend = files.filter((file) => file.startsWith('frontend/') && !file.endsWith('.md'))
-const inBackend = files.filter((file) => file.startsWith('backend/') && !file.endsWith('.md'))
 const inFolder = (folder) => files.filter((file) => file.startsWith(`${folder}/`) && !file.endsWith('.md'))
 const inShared = inFolder('shared').length > 0
 const inServer = inFolder('server').length > 0
 const inDesktop = inFolder('desktop').length > 0
 const isDocs = (file) => /\.md$/.test(file) || file === '.gitignore'
-const others = files.filter((file) => !/^(frontend|backend|shared|server|desktop)\//.test(file) && !isDocs(file))
+const others = files.filter((file) => !/^(frontend|shared|server|desktop)\//.test(file) && !isDocs(file))
 
 const jobs = []
 if (everything || inShared || inFrontend.length) jobs.push(checkFrontend(inFrontend))
-if (everything || inBackend.length) jobs.push(checkBackend())
 if (everything || inShared) jobs.push(checkShared())
 if (everything || inShared || inServer) jobs.push(checkServer())
 if (everything || inShared || inServer || inDesktop) jobs.push(checkDesktop(inDesktop))

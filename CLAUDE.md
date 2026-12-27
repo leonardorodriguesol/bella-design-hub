@@ -2,9 +2,12 @@
 
 Sistema de uma marcenaria: clientes, pedidos, ordens de serviço, produção, despesas e financeiro.
 
-- `backend/`: API .NET 8, EF Core e PostgreSQL
-- `frontend/`: React 19, Vite, TypeScript, React Query e Tailwind
-- `infra/`: Docker Compose e seed SQL
+Programa instalável para Windows, com os dados no próprio computador.
+
+- `frontend/`: telas em React 19, Vite, TypeScript, React Query e Tailwind
+- `server/`: API em TypeScript com Hono, Drizzle e SQLite; migrações, seed e backup
+- `shared/`: schemas Zod do servidor e tipos usados também pelas telas
+- `desktop/`: janela em Electron, menu e instalador
 
 ## Como trabalhar
 - Responda em português do Brasil. Interface e mensagens de erro também; nomes no código em inglês.
