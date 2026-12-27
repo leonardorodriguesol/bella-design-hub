@@ -1,0 +1,13 @@
+{
+  "extraKnownMarketplaces": {
+    "bond-fluxo": {
+      "source": {
+        "source": "github",
+        "repo": "leonardorodriguesol/bond-fluxo"
+      }
+    }
+  },
+  "enabledPlugins": {
+    "bond@bond-fluxo": true
+  }
+}
