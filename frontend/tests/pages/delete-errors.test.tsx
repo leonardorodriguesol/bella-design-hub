@@ -26,8 +26,10 @@ describe('exclusão recusada pelo servidor', () => {
     fakeApi({ 'GET /api/customers': [customer], 'DELETE /api/customers/c1': refuse(409, message) })
     renderPage(<Customers />)
 
-    const line = (await screen.findByText('Amanda', { selector: 'td' })).closest('tr')!
-    await userEvent.setup().click(within(line).getByRole('button', { name: 'Excluir' }))
+    const line = (await screen.findByText('Amanda', { selector: 'td, td *' })).closest('tr')!
+    const user = userEvent.setup()
+    await user.click(within(line).getByRole('button', { name: 'Mais opções' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Excluir' }))
 
     expect(await screen.findByText(message)).toBeInTheDocument()
   })

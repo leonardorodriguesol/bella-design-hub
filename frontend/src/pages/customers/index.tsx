@@ -1,45 +1,39 @@
-import { useMemo, useRef, useState } from 'react'
+import { useMemo, useState } from 'react'
 
 import { CustomerForm } from '../../components/customers/CustomerForm'
 import { Button } from '../../components/ui/Button'
+import { EmptyState } from '../../components/ui/EmptyState'
+import { Feedback } from '../../components/ui/Feedback'
 import { IconActionButton } from '../../components/ui/IconActionButton'
-import { PlusIcon } from '../../components/ui/icons'
+import { EditIcon, PlusIcon, TrashIcon } from '../../components/ui/icons'
+import { Modal } from '../../components/ui/Modal'
+import { RowMenu } from '../../components/ui/RowMenu'
+import { SearchField } from '../../components/ui/SearchField'
+import { Table } from '../../components/ui/Table'
 import { useAddressShortcut } from '../../hooks/useAddressShortcut'
 import { useCustomerMutations } from '../../hooks/useCustomerMutations'
 import { useCustomers } from '../../hooks/useCustomers'
+import { useFeedback } from '../../hooks/useFeedback'
 import { usePageSummary } from '../../hooks/usePageSummary'
 import { getHttpErrorMessage } from '../../lib/httpClient'
-import { countLabel } from '../../lib/text'
-import type { Customer } from '../../types/customer'
-import type { CreateCustomerInput } from '../../types/customer'
+import { countLabel, matchesSearch } from '../../lib/text'
+import type { CreateCustomerInput, Customer } from '../../types/customer'
+
+const columns = [{ label: 'Cliente' }, { label: 'Telefone' }, { label: 'Endereço' }, { label: 'Ações' }]
 
 export const Customers = () => {
   const openNew = useAddressShortcut('new') === '1'
-  const { data, isLoading, error } = useCustomers()
+  const { data: customers, isLoading, error } = useCustomers()
   const { create, update, remove } = useCustomerMutations()
-  const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null)
+  const { feedback, showMessage } = useFeedback()
+  const [search, setSearch] = useState('')
   const [isCreateOpen, setIsCreateOpen] = useState(openNew)
-  const [feedback, setFeedback] = useState<string | null>(null)
-  const [feedbackType, setFeedbackType] = useState<'success' | 'error'>('success')
-  const [nameFilter, setNameFilter] = useState('')
+  const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null)
   const [formError, setFormError] = useState<string | null>(null)
-  usePageSummary(data && !error ? countLabel(data.length, 'cliente', 'clientes') : null)
 
-  const filteredCustomers = useMemo(() => {
-    if (!data) return []
-    if (!nameFilter) return data
-    const term = nameFilter.trim().toLowerCase()
-    return data.filter((customer) => customer.name.toLowerCase().includes(term))
-  }, [data, nameFilter])
+  usePageSummary(customers && !error ? countLabel(customers.length, 'cliente', 'clientes') : null)
 
-  const feedbackTimer = useRef<number>(undefined)
-
-  const showMessage = (message: string, type: 'success' | 'error' = 'success') => {
-    setFeedback(message)
-    setFeedbackType(type)
-    window.clearTimeout(feedbackTimer.current)
-    feedbackTimer.current = window.setTimeout(() => setFeedback(null), 4000)
-  }
+  const displayedCustomers = (customers ?? []).filter((customer) => matchesSearch(search, customer.name))
 
   const closeCreateModal = () => {
     setFormError(null)
@@ -105,187 +99,69 @@ export const Customers = () => {
     })
   }
 
+  const message = isLoading ? (
+    'Carregando clientes...'
+  ) : error ? (
+    <span className="text-red-700">Não foi possível carregar os clientes.</span>
+  ) : !customers?.length ? (
+    <EmptyState title="Nenhum cliente cadastrado." text="Clique em Novo cliente para cadastrar quem está comprando." />
+  ) : displayedCustomers.length === 0 ? (
+    `Nenhum cliente encontrado para "${search.trim()}".`
+  ) : null
+
   return (
-    <section className="mx-auto max-w-6xl space-y-6">
-      <div className="flex items-end justify-between gap-4">
-        <label className="w-full max-w-xs text-sm font-medium text-brand-700">
-          <span className="mb-1 block">Filtrar por nome</span>
-          <input
-            type="text"
-            className="w-full rounded-xl border border-brand-200 bg-white px-4 py-2.5 text-brand-900 placeholder:text-brand-800/70 focus:border-brand-600 focus:outline-none"
-            placeholder="Digite parte do nome"
-            value={nameFilter}
-            onChange={(event) => setNameFilter(event.target.value)}
-          />
-        </label>
+    <section className="mx-auto max-w-6xl space-y-5">
+      <div className="flex items-center justify-between gap-4">
+        <SearchField label="Buscar por nome" value={search} onChange={setSearch} />
         <Button onClick={() => setIsCreateOpen(true)}>
           <PlusIcon />
-          Adicionar cliente
+          Novo cliente
         </Button>
       </div>
 
-      {feedback && (
-        <div
-          className={`rounded-2xl border px-4 py-3 text-sm ${
-            feedbackType === 'success'
-              ? 'border-brand-200 bg-brand-50 text-brand-700'
-              : 'border-red-200 bg-red-50 text-red-600'
-          }`}
-        >
-          {feedback}
-        </div>
-      )}
+      <Feedback message={feedback} />
 
-      <div className="rounded-2xl border border-brand-100 bg-white/95 shadow-sm">
-        <table className="w-full min-w-[600px] border-collapse text-left text-sm text-brand-700">
-          <thead>
-            <tr className="border-b border-brand-100 text-xs uppercase tracking-wide text-brand-700">
-              <th className="px-6 py-4">Nome</th>
-              <th className="px-6 py-4">Email</th>
-              <th className="px-6 py-4">Telefone</th>
-              <th className="px-6 py-4">Endereço</th>
-              <th className="px-6 py-4 text-right">Ações</th>
-            </tr>
-          </thead>
-          <tbody>
-            {isLoading && (
-              <tr>
-                <td className="px-6 py-6 text-brand-800" colSpan={4}>
-                  Carregando clientes...
-                </td>
-              </tr>
-            )}
-
-            {error && (
-              <tr>
-                <td className="px-6 py-6 text-brand-800" colSpan={4}>
-                  Não foi possível carregar os clientes. Verifique se a API está rodando.
-                </td>
-              </tr>
-            )}
-
-            {!isLoading && !error && data && data.length === 0 && (
-              <tr>
-                <td className="px-6 py-6 text-brand-800" colSpan={4}>
-                  Nenhum cliente encontrado.
-                </td>
-              </tr>
-            )}
-
-            {!isLoading && !error && filteredCustomers.length === 0 && data && data.length > 0 && (
-              <tr>
-                <td className="px-6 py-6 text-brand-800" colSpan={4}>
-                  Nenhum cliente encontrado para "{nameFilter}".
-                </td>
-              </tr>
-            )}
-
-            {!isLoading && !error &&
-              filteredCustomers.map((customer) => (
-                <tr key={customer.id} className="border-t border-brand-100">
-                  <td className="px-6 py-4 text-sm font-medium text-brand-800 whitespace-nowrap">{customer.name}</td>
-                  <td className="px-6 py-4 text-brand-800">{customer.email ?? '—'}</td>
-                  <td className="px-6 py-4 text-brand-800 whitespace-nowrap">{customer.phone ?? '—'}</td>
-                  <td className="px-6 py-4 text-brand-800">{customer.address ?? '—'}</td>
-                  <td className="px-6 py-4 text-right text-sm">
-                    <div className="flex justify-end gap-2">
-                      <IconActionButton label="Editar" onClick={() => setEditingCustomer(customer)}>
-                        <svg
-                          viewBox="0 0 24 24"
-                          className="h-4 w-4"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <path d="M3 21h4l11-11a2.121 2.121 0 0 0-3-3L4 18v3z" />
-                          <path d="m14.5 5.5 3 3" />
-                        </svg>
-                      </IconActionButton>
-                      <IconActionButton label="Excluir" variant="danger" onClick={() => handleDelete(customer)} disabled={remove.isPending}>
-                        <svg
-                          viewBox="0 0 24 24"
-                          className="h-4 w-4"
-                          fill="none"
-                          stroke="currentColor"
-                          strokeWidth="1.8"
-                          strokeLinecap="round"
-                          strokeLinejoin="round"
-                        >
-                          <path d="M3 6h18" />
-                          <path d="M8 6V4h8v2" />
-                          <path d="M19 6l-1 14H6L5 6" />
-                          <path d="M10 11v6" />
-                          <path d="M14 11v6" />
-                        </svg>
-                      </IconActionButton>
-                    </div>
-                  </td>
-                </tr>
-              ))}
-          </tbody>
-        </table>
-      </div>
-
-      {editingCustomer && (
-        <div className="overlay fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
-          <div className="max-h-[calc(100%-2rem)] w-full max-w-xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <p className="text-xs uppercase tracking-[0.4em] text-brand-700">Editar</p>
-                <h3 className="text-xl font-semibold text-brand-700">{editingCustomer.name}</h3>
+      <Table columns={columns} message={message} minWidth="min-w-[600px]">
+        {displayedCustomers.map((customer) => (
+          <tr key={customer.id}>
+            <td className="px-5 py-3">
+              <p className="font-semibold">{customer.name}</p>
+              <p className="text-brand-800">{customer.email || 'Sem e-mail'}</p>
+            </td>
+            <td className="whitespace-nowrap px-5 py-3">{customer.phone || '—'}</td>
+            <td className="px-5 py-3">{customer.address || '—'}</td>
+            <td className="px-5 py-3">
+              <div className="flex justify-end gap-1">
+                <IconActionButton label="Editar" onClick={() => setEditingCustomer(customer)}>
+                  <EditIcon />
+                </IconActionButton>
+                <RowMenu
+                  items={[
+                    {
+                      label: 'Excluir',
+                      icon: <TrashIcon />,
+                      danger: true,
+                      disabled: remove.isPending,
+                      onSelect: () => handleDelete(customer),
+                    },
+                  ]}
+                />
               </div>
-              <button
-                type="button"
-                className="text-sm font-semibold text-brand-800 hover:text-brand-700"
-                onClick={closeEditModal}
-              >
-                Fechar
-              </button>
-            </div>
-
-            {formError && (
-              <div className="mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-600">
-                {formError}
-              </div>
-            )}
-
-            <CustomerForm
-              defaultValues={editDefaultValues}
-              onSubmit={handleUpdate}
-              isSubmitting={update.isPending}
-            />
-          </div>
-        </div>
-      )}
+            </td>
+          </tr>
+        ))}
+      </Table>
 
       {isCreateOpen && (
-        <div className="overlay fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
-          <div className="max-h-[calc(100%-2rem)] w-full max-w-xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <p className="text-xs uppercase tracking-[0.4em] text-brand-700">Novo</p>
-                <h3 className="text-xl font-semibold text-brand-700">Adicionar cliente</h3>
-              </div>
-              <button
-                type="button"
-                className="text-sm font-semibold text-brand-800 hover:text-brand-700"
-                onClick={closeCreateModal}
-              >
-                Fechar
-              </button>
-            </div>
+        <Modal title="Novo cliente" size="md" error={formError} onClose={closeCreateModal}>
+          <CustomerForm onSubmit={handleCreate} isSubmitting={create.isPending} />
+        </Modal>
+      )}
 
-            {formError && (
-              <div className="mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-600">
-                {formError}
-              </div>
-            )}
-
-            <CustomerForm onSubmit={handleCreate} isSubmitting={create.isPending} />
-          </div>
-        </div>
+      {editingCustomer && (
+        <Modal title={editingCustomer.name} size="md" error={formError} onClose={closeEditModal}>
+          <CustomerForm defaultValues={editDefaultValues} onSubmit={handleUpdate} isSubmitting={update.isPending} />
+        </Modal>
       )}
     </section>
   )

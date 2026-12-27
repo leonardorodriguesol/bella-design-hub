@@ -39,3 +39,10 @@ export const getMonthRange = (value: string) => {
   end.setMonth(month, 0)
   return { start, end }
 }
+
+/** Anda meses a partir de `YYYY-MM`. `getMonthRange` devolve datas novas, então alterar `start` é seguro. */
+export const addMonths = (value: string, amount: number) => {
+  const { start } = getMonthRange(value)
+  start.setMonth(start.getMonth() + amount)
+  return toCalendarDate(start).slice(0, 7)
+}

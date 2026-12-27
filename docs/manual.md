@@ -107,15 +107,15 @@ Enquanto não houver nenhum pedido, a tela mostra **Comece por aqui**, com os tr
 
 ### Cadastrar
 
-1. Clique em **Adicionar cliente**.
+1. Clique em **Novo cliente**.
 2. Preencha o nome. E-mail, telefone e endereço são opcionais, mas saem impressos na ordem de serviço.
 3. Clique em **Salvar cliente**.
 
 ### Encontrar, corrigir e excluir
 
-- Para encontrar, digite parte do nome em **Filtrar por nome**.
+- Para encontrar, digite parte do nome em **Buscar por nome**.
 - Para corrigir, clique em **Editar** na linha do cliente.
-- Para excluir, clique em **Excluir**. Um cliente que tem pedido ou ordem de serviço não pode ser excluído.
+- Para excluir, clique em **Mais opções** (os três pontos) e em **Excluir**. Um cliente que tem pedido ou ordem de serviço não pode ser excluído.
 
 ## Pedidos
 
@@ -238,14 +238,16 @@ Clique em **Imprimir plano**. A folha traz os produtos do dia e a **Lista total 
 
 As categorias são Materiais, Mão de obra, Logística, Utilidades e Outros.
 
-A tela mostra um mês por vez. Use **Mês** e **Categoria** para escolher o que ver; o total acompanha o filtro. Se uma despesa não aparece, confira se o mês está certo.
+A tela mostra um mês por vez. Use as setas para mudar de mês, ou clique no calendário para ir direto a outro. Em **Todas as categorias**, escolha uma para ver só ela; o total acompanha o filtro. Para excluir uma despesa, clique em **Mais opções** (os três pontos) e em **Excluir**. Se uma despesa não aparece, confira se o mês está certo.
 
 ## Financeiro
 
-Escolha o mês para ver o **Resultado**: o faturamento menos as despesas.
+Escolha o mês, pelas setas ou pelo calendário, para ver o **Resultado**: o faturamento menos as despesas. Ele fica verde quando sobra e vermelho quando falta.
 
 - **Faturamento:** soma dos pedidos com status **Entregue** e dos serviços extras das ordens de serviço deles. Vale o mês da **Data de entrega** do pedido. Se ele não tiver data de entrega, vale o dia em que foi criado.
 - **Despesas:** soma das despesas com data naquele mês.
+
+Embaixo, **Pedidos que entraram no mês** mostra de onde veio o faturamento. O total de cada pedido já inclui os serviços extras, e a linha diz quanto é deles. **Despesas por categoria** mostra em que você gastou.
 
 > **Dica:** se a entrega aconteceu em um mês diferente do combinado, corrija a **Data de entrega** ao marcar o pedido como Entregue. Assim a venda entra no mês certo.
 

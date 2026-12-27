@@ -7,8 +7,8 @@ import { customer, expense, fakeApi, renderRoutes } from './fake-api'
 const screens = [
   {
     path: '/customers',
-    heading: 'Adicionar cliente',
-    openButton: /Adicionar cliente/,
+    heading: 'Novo cliente',
+    openButton: /Novo cliente/,
     save: 'Salvar cliente',
     routes: { 'POST /api/customers': customer },
     fill: async (user: ReturnType<typeof userEvent.setup>) => {
@@ -18,7 +18,7 @@ const screens = [
   },
   {
     path: '/expenses',
-    heading: 'Registrar despesa',
+    heading: 'Nova despesa',
     openButton: /Nova despesa/,
     save: 'Salvar despesa',
     routes: { 'POST /api/expenses': expense() },

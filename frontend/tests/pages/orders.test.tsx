@@ -194,7 +194,7 @@ describe('Pedidos (America/Sao_Paulo)', () => {
     await waitFor(() => expect(router.state.location.search).toBe(''))
     await user.click(within(form).getByRole('button', { name: 'Fechar' }))
     await router.navigate('/customers')
-    await screen.findByText('Amanda', { selector: 'td' })
+    await screen.findByText('Amanda', { selector: 'td, td *' })
     await router.navigate(-1)
 
     await row('PED-1')

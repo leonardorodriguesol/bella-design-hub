@@ -282,9 +282,9 @@ describe('item 11: mensagem nova dura o tempo dela', () => {
   }
 
   it.each([
-    ['clientes', <Customers />, { 'GET /api/customers': [customer] }, 'Excluir', 'Cliente removido com sucesso!'],
+    ['clientes', <Customers />, { 'GET /api/customers': [customer] }, 'Mais opções', 'Cliente removido com sucesso!'],
     ['pedidos', <Orders />, { 'GET /api/orders': [order()] }, 'Mais opções', 'Pedido removido com sucesso!'],
-    ['despesas', <Expenses />, { 'GET /api/expenses': [expense()] }, 'Excluir', 'Despesa removida com sucesso!'],
+    ['despesas', <Expenses />, { 'GET /api/expenses': [expense()] }, 'Mais opções', 'Despesa removida com sucesso!'],
     ['produção', <Production />, { 'GET /api/productionSchedules': [schedule()] }, 'Remover do plano', 'Planejamento removido!'],
     [
       'ordens de serviço',
@@ -298,7 +298,7 @@ describe('item 11: mensagem nova dura o tempo dela', () => {
     renderPage(page)
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
-    // em pedidos e ordens de serviço, o Excluir fica no menu da linha
+    // menos na produção, o Excluir fica no menu da linha
     const remove = async () => {
       await user.click(await screen.findByRole('button', { name: button }))
       if (button === 'Mais opções') await user.click(screen.getByRole('menuitem', { name: 'Excluir' }))

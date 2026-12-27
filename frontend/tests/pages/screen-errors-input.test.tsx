@@ -19,7 +19,7 @@ describe('item 12: cliente sem e-mail', () => {
     renderPage(<Customers />)
     const user = userEvent.setup()
 
-    await user.click(screen.getByRole('button', { name: 'Adicionar cliente' }))
+    await user.click(screen.getByRole('button', { name: 'Novo cliente' }))
     await user.type(screen.getByPlaceholderText('Cliente Exemplo'), 'Carlos')
     await user.type(screen.getByPlaceholderText('contato@cliente.com'), 'carlos@')
     await user.click(screen.getByRole('button', { name: 'Salvar cliente' }))
@@ -101,7 +101,7 @@ describe('item 14: meses fora dos últimos 12', () => {
 
     fireEvent.change(field, { target: { value: month } })
 
-    expect(await screen.findByText(/R\$\s77,00 em despesas/)).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('Despesas', { selector: 'p' }).closest('article')).toHaveTextContent(/R\$\s77,00/))
   })
 })
 
@@ -162,17 +162,17 @@ describe('item 16: mensagem do servidor em clientes', () => {
     renderPage(<Customers />)
     const user = userEvent.setup()
 
-    await user.click(screen.getByRole('button', { name: 'Adicionar cliente' }))
+    await user.click(screen.getByRole('button', { name: 'Novo cliente' }))
     await user.type(screen.getByPlaceholderText('Cliente Exemplo'), 'Carlos')
     await user.type(screen.getByPlaceholderText('contato@cliente.com'), 'c@d.com')
     await user.click(screen.getByRole('button', { name: 'Salvar cliente' }))
 
-    expect(await modal('Adicionar cliente').findByText(message)).toBeInTheDocument()
+    expect(await modal('Novo cliente').findByText(message)).toBeInTheDocument()
     expect(screen.getByPlaceholderText('Cliente Exemplo')).toHaveValue('Carlos')
 
     await user.click(screen.getByRole('button', { name: 'Fechar' }))
-    await user.click(screen.getByRole('button', { name: 'Adicionar cliente' }))
-    expect(modal('Adicionar cliente').queryByText(message)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Novo cliente' }))
+    expect(modal('Novo cliente').queryByText(message)).not.toBeInTheDocument()
   })
 
   it('ao editar', async () => {
