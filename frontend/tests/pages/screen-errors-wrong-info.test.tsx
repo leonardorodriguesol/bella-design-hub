@@ -2,6 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { queryClient } from '../../src/lib/queryClient'
@@ -10,6 +11,7 @@ import { Expenses } from '../../src/pages/expenses'
 import { Finance } from '../../src/pages/finance'
 import { Orders } from '../../src/pages/orders'
 import { Production } from '../../src/pages/production'
+import { Products } from '../../src/pages/products'
 import { ServiceOrders } from '../../src/pages/service-orders'
 import { customer, expense, fakeApi, order, product, refuse, renderPage, renderRoutes, schedule, setNow } from './fake-api'
 
@@ -112,7 +114,7 @@ describe('item 9: telas desatualizadas depois de editar', () => {
   })
 
   // usa o cliente de cache do programa, que considera os dados novos por 30 s
-  const show = (page: ReactElement) => render(<QueryClientProvider client={queryClient}>{page}</QueryClientProvider>)
+  const show = (page: ReactElement) => render(<MemoryRouter><QueryClientProvider client={queryClient}>{page}</QueryClientProvider></MemoryRouter>)
 
   it('as OS mostram os dados atuais depois de editar um pedido', async () => {
     let code = 'PED-1'
@@ -208,19 +210,23 @@ describe('item 9: telas desatualizadas depois de editar', () => {
         return product({ name })
       },
     })
-    show(<Production />)
     const user = userEvent.setup()
+    const plan = show(<Production />)
     await screen.findByRole('button', { name: 'Ver peças' })
+    plan.unmount()
 
-    await user.click(screen.getByRole('button', { name: 'Ver catálogo' }))
+    const catalog = show(<Products />)
     await user.click(await screen.findByRole('button', { name: 'Editar produto' }))
     await user.clear(screen.getByLabelText('Nome*'))
     await user.type(screen.getByLabelText('Nome*'), 'Armário alto')
     await user.click(screen.getByRole('button', { name: 'Salvar produto' }))
     await screen.findByText('Produto atualizado com sucesso!')
 
-    const plan = screen.getByText('Produção do dia').closest('section')!
-    await waitFor(() => expect(within(plan).getByRole('heading', { level: 4 })).toHaveTextContent('Armário alto'))
+    catalog.unmount()
+
+    show(<Production />)
+    const dayProducts = screen.getByRole('region', { name: 'Produtos do dia' })
+    await waitFor(() => expect(within(dayProducts).getByText('Armário alto')).toBeInTheDocument())
   })
 })
 

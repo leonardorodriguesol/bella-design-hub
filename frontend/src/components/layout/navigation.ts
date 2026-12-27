@@ -7,6 +7,7 @@ import {
   HomeIcon,
   OrdersIcon,
   PlanIcon,
+  ProductsIcon,
   TruckIcon,
 } from '../ui/icons'
 
@@ -22,7 +23,13 @@ export const menuGroups: { label?: string; items: NavItem[] }[] = [
       { label: 'Ordens de serviço', to: '/service-orders', icon: TruckIcon },
     ],
   },
-  { label: 'Oficina', items: [{ label: 'Plano do dia', to: '/production', icon: PlanIcon }] },
+  {
+    label: 'Oficina',
+    items: [
+      { label: 'Plano do dia', to: '/production', icon: PlanIcon },
+      { label: 'Produtos', to: '/products', icon: ProductsIcon },
+    ],
+  },
   {
     label: 'Dinheiro',
     items: [

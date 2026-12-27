@@ -9,6 +9,7 @@ O Bella Design Hub organiza o dia a dia da marcenaria: clientes, pedidos, ordens
 - [Pedidos](#pedidos)
 - [Ordens de serviço](#ordens-de-serviço)
 - [Plano do dia](#plano-do-dia)
+- [Produtos](#produtos)
 - [Despesas](#despesas)
 - [Financeiro](#financeiro)
 - [Cópia de segurança](#cópia-de-segurança)
@@ -78,7 +79,7 @@ O menu fica à esquerda da tela, dividido em **Vendas**, **Oficina** e **Dinheir
 A ordem que funciona melhor para começar é esta:
 
 1. Em **Clientes**, cadastre quem está comprando.
-2. Em **Plano do dia**, cadastre os produtos que você fabrica, com as peças de cada um. Esse passo é opcional, mas preenche o preço sozinho no pedido e calcula as peças do dia.
+2. Em **Produtos**, cadastre os produtos que você fabrica, com as peças de cada um. Esse passo é opcional, mas preenche o preço sozinho no pedido e calcula as peças do dia.
 3. Em **Pedidos**, registre a venda.
 4. Em **Plano do dia**, coloque os produtos na data em que serão fabricados.
 5. Em **Ordens de serviço**, gere e imprima o documento da entrega ou instalação.
@@ -169,33 +170,40 @@ A OS guarda os itens como estavam quando foi gerada. Se você alterou o pedido, 
 
 ## Plano do dia
 
-### Cadastrar um produto
-
-1. Clique em **Cadastrar produto**.
-2. Informe o nome e o **Preço padrão**, que será sugerido nos pedidos.
-3. Em **Peças**, informe o nome, as medidas e a quantidade de cada peça **para fabricar uma unidade**. É preciso ter pelo menos uma peça.
-4. Clique em **Salvar produto**.
-
-Para ver, corrigir ou remover produtos, clique em **Ver catálogo**.
-
-- **Parou de vender um produto?** Edite e desmarque **Produto ativo para novos pedidos**. Ele some da lista ao criar pedidos, e os pedidos antigos continuam como estavam.
-- Um produto que está em algum plano de produção não pode ser removido.
-
 ### Planejar o dia
 
-1. Escolha a data em **Data da produção**, no alto da tela.
-2. Em **Adicionar produção**, escolha o produto e a quantidade.
-3. Clique em **Adicionar ao plano**.
+1. Escolha a data no alto da tela. As setas mudam um dia, e **Hoje** volta para a data de hoje.
+2. Em **Adicionar ao plano**, escolha o produto e a quantidade.
+3. Clique em **Adicionar**.
 
-O sistema calcula as peças necessárias. Se você adicionar o mesmo produto de novo no mesmo dia, as quantidades são somadas.
+O sistema calcula as peças necessárias e mostra a soma do dia em **Peças para separar**. Se você adicionar o mesmo produto de novo no mesmo dia, as quantidades são somadas.
 
-- Clique em **Ver peças** para conferir as peças de um produto.
+- Clique em **Ver peças** para conferir só as peças de um produto.
 - Para tirar um produto do dia, clique em **Remover do plano**. Para diminuir a quantidade, remova e adicione de novo com o número certo.
 - Para consultar outro dia, mude a data.
 
 ### Imprimir o plano
 
 Clique em **Imprimir plano**. A folha traz os produtos do dia e a **Lista total de peças**, que soma as peças iguais. Peças com o mesmo nome e medidas diferentes ficam separadas.
+
+## Produtos
+
+É o catálogo do que você fabrica, com o preço e as peças de cada produto.
+
+### Cadastrar um produto
+
+1. Clique em **Novo produto**.
+2. Informe o nome e o **Preço padrão**, que será sugerido nos pedidos.
+3. Em **Peças**, informe o nome, as medidas e a quantidade de cada peça **para fabricar uma unidade**. É preciso ter pelo menos uma peça.
+4. Clique em **Salvar produto**.
+
+### Encontrar, corrigir e excluir
+
+- Para encontrar, digite parte do nome em **Buscar produto**.
+- Para ver as peças, clique no número da coluna **Peças**.
+- Para corrigir, clique em **Editar produto** na linha dele.
+- Para excluir, clique em **Mais opções** (os três pontos) e em **Remover produto**. Um produto que está em algum plano do dia não pode ser removido.
+- **Parou de vender um produto?** Edite e desmarque **Produto ativo para novos pedidos**. Ele aparece como **Inativo** e some da lista ao criar pedidos. Os pedidos antigos continuam como estavam.
 
 ## Despesas
 
@@ -267,7 +275,7 @@ O sistema não deixa excluir algo que está sendo usado, e a mensagem diz o moti
 
 - cliente com pedido ou ordem de serviço
 - pedido com ordem de serviço
-- produto em algum plano de produção
+- produto em algum plano do dia
 
 Se quiser mesmo excluir, apague antes o que está ligado a ele.
 

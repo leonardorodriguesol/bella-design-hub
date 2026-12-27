@@ -1,54 +1,39 @@
-import { useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 
-import { ProductForm } from '../../components/production/ProductForm'
 import { Button } from '../../components/ui/Button'
+import { EmptyState } from '../../components/ui/EmptyState'
+import { Feedback } from '../../components/ui/Feedback'
 import { IconActionButton } from '../../components/ui/IconActionButton'
+import { NextIcon, PlusIcon, PreviousIcon, PrintIcon, TrashIcon } from '../../components/ui/icons'
+import { PartsTable } from '../../components/ui/PartsTable'
+import { Table } from '../../components/ui/Table'
+import { useAddressShortcut } from '../../hooks/useAddressShortcut'
+import { useFeedback } from '../../hooks/useFeedback'
 import { usePageSummary } from '../../hooks/usePageSummary'
-import { useProductMutations } from '../../hooks/useProductMutations'
 import { useProducts } from '../../hooks/useProducts'
 import { useProductionScheduleMutations } from '../../hooks/useProductionScheduleMutations'
 import { useProductionSchedules } from '../../hooks/useProductionSchedules'
+import { addDays, formatCalendarDate, parseCalendarDate, todayLocal } from '../../lib/dates'
 import { getHttpErrorMessage } from '../../lib/httpClient'
+import { countParts, sumParts } from '../../lib/production'
 import { countLabel } from '../../lib/text'
-import type { CreateProductInput, CreateProductionScheduleInput, Product, ProductionSchedule } from '../../types/product'
+import type { ProductionSchedule } from '../../types/product'
 
-const getLocalDateString = () => {
-  const now = new Date()
-  const tzOffset = now.getTimezoneOffset() * 60000
-  const local = new Date(now.getTime() - tzOffset)
-  return local.toISOString().split('T')[0]
-}
+const fieldClasses =
+  'min-h-11 rounded-xl border border-brand-200 bg-white px-3 text-sm text-brand-900 focus:border-brand-600 focus:outline-none'
 
-const getDateParts = (value?: string) => {
-  if (!value) return null
-  const datePart = value.split('T')[0]
-  if (!datePart) return null
-  const [year, month, day] = datePart.split('-').map(Number)
-  if (!year || !month || !day) return null
-  return { year, month, day }
-}
-
-const formatDate = (value: string) => {
-  const parts = getDateParts(value)
-  if (!parts) return 'Data inválida'
-  const { day, month, year } = parts
-  return `${day.toString().padStart(2, '0')}/${month.toString().padStart(2, '0')}/${year}`
-}
+const shortWeekday = (value: string) =>
+  parseCalendarDate(value)?.toLocaleDateString('pt-BR', { weekday: 'short' }).replace('.', '') ?? ''
 
 export const Production = () => {
-  const [productModalOpen, setProductModalOpen] = useState(false)
-  const [editingProduct, setEditingProduct] = useState<Product | null>(null)
-  const [selectedDate, setSelectedDate] = useState(() => getLocalDateString())
-  const [catalogOpen, setCatalogOpen] = useState(false)
-  const [feedback, setFeedback] = useState<string | null>(null)
-  const [feedbackType, setFeedbackType] = useState<'success' | 'error'>('success')
-  const [formError, setFormError] = useState<string | null>(null)
+  const printOnOpen = useAddressShortcut('print') === '1'
+  const [selectedDate, setSelectedDate] = useState(todayLocal)
+  const { feedback, showMessage } = useFeedback()
   const [planProductId, setPlanProductId] = useState('')
   // texto, para o campo aceitar o que está sendo digitado; a validação é no envio
   const [planQuantity, setPlanQuantity] = useState('1')
   const [planError, setPlanError] = useState<string | null>(null)
-  const [expandedScheduleId, setExpandedScheduleId] = useState<string | null>(null)
-  const [expandedCatalogId, setExpandedCatalogId] = useState<string | null>(null)
+  const [expandedId, setExpandedId] = useState<string | null>(null)
 
   useEffect(() => {
     const style = document.createElement('style')
@@ -100,83 +85,58 @@ export const Production = () => {
     }
   }, [])
 
-  const handlePrintPlan = () => {
-    window.print()
-  }
-
-  const feedbackTimer = useRef<number>(undefined)
-
-  const showMessage = (message: string, type: 'success' | 'error' = 'success') => {
-    setFeedback(message)
-    setFeedbackType(type)
-    window.clearTimeout(feedbackTimer.current)
-    feedbackTimer.current = window.setTimeout(() => setFeedback(null), 4000)
-  }
-
   const { data: products } = useProducts()
-  const { create: createProduct, update: updateProduct, remove: removeProduct } = useProductMutations()
-
   const scheduleFilters = useMemo(() => ({ scheduledDate: selectedDate }), [selectedDate])
-
-  const {
-    data: schedules,
-    isLoading: loadingSchedules,
-    error: schedulesError,
-  } = useProductionSchedules(scheduleFilters)
-
+  const { data: schedules, isLoading, isFetching, error } = useProductionSchedules(scheduleFilters)
   const { create: createSchedule, remove: removeSchedule } = useProductionScheduleMutations()
 
   const daySchedules = useMemo(() => schedules ?? [], [schedules])
+  const partTotals = useMemo(() => sumParts(daySchedules), [daySchedules])
   const totalQuantity = daySchedules.reduce((sum, schedule) => sum + schedule.quantity, 0)
+  const ready = Boolean(schedules) && !error
 
   usePageSummary(
-    schedules && !schedulesError
-      ? `${countLabel(schedules.length, 'produto', 'produtos')}, ${countLabel(totalQuantity, 'unidade', 'unidades')}`
+    ready
+      ? `${countLabel(daySchedules.length, 'produto', 'produtos')}, ${countLabel(totalQuantity, 'unidade', 'unidades')}`
       : null,
   )
 
-  const handleCreateProduct = async (values: CreateProductInput) => {
-    setFormError(null)
-    try {
-      await createProduct.mutateAsync(values)
-      showMessage('Produto criado com sucesso!')
-      setProductModalOpen(false)
-      return true
-    } catch (err) {
-      const message = getHttpErrorMessage(err, 'Erro ao criar produto.')
-      setFormError(message)
-      showMessage(message, 'error')
-      return false
-    }
+  // a impressão pedida pelo endereço vale só para a primeira busca, tenha ela dado certo ou não
+  const printPending = useRef(printOnOpen)
+  useEffect(() => {
+    if (!printPending.current || isFetching) return
+    printPending.current = false
+    if (ready && daySchedules.length > 0) window.print()
+  }, [daySchedules, isFetching, ready])
+
+  const changeDate = (date: string) => {
+    printPending.current = false
+    setExpandedId(null)
+    setSelectedDate(date)
   }
 
-  const handleUpdateProduct = async (values: CreateProductInput) => {
-    if (!editingProduct) return false
-    setFormError(null)
-    try {
-      await updateProduct.mutateAsync({ id: editingProduct.id, payload: values })
-      showMessage('Produto atualizado com sucesso!')
-      setEditingProduct(null)
-      return true
-    } catch (err) {
-      const message = getHttpErrorMessage(err, 'Erro ao atualizar produto.')
-      setFormError(message)
-      showMessage(message, 'error')
-      return false
+  const handleCreateSchedule = async () => {
+    setPlanError(null)
+    if (!planProductId) {
+      setPlanError('Selecione um produto para produzir')
+      return
     }
-  }
 
-  const handleCreateSchedule = async (values: CreateProductionScheduleInput) => {
-    setFormError(null)
+    const quantity = Number(planQuantity)
+    if (!Number.isInteger(quantity) || quantity < 1) {
+      setPlanError('Informe uma quantidade inteira, a partir de 1')
+      return
+    }
+
     try {
-      await createSchedule.mutateAsync(values)
+      await createSchedule.mutateAsync({ productId: planProductId, quantity, scheduledDate: selectedDate })
       showMessage('Produção planejada!')
-      return true
+      setPlanProductId('')
+      setPlanQuantity('1')
     } catch (err) {
       const message = getHttpErrorMessage(err, 'Erro ao planejar produção.')
-      setFormError(message)
+      setPlanError(message)
       showMessage(message, 'error')
-      return false
     }
   }
 
@@ -188,443 +148,170 @@ export const Production = () => {
     })
   }
 
-  const handleEditProduct = (product: Product) => {
-    setCatalogOpen(false)
-    setEditingProduct(product)
-    setProductModalOpen(true)
-    setFormError(null)
-  }
-
-  const handleDeleteProduct = (product: Product) => {
-    if (!window.confirm(`Remover o produto "${product.name}"?`)) return
-    removeProduct.mutate(product.id, {
-      onSuccess: () => showMessage('Produto removido!'),
-      onError: (err) => showMessage(getHttpErrorMessage(err, 'Erro ao remover produto.'), 'error'),
-    })
-  }
-
-  // memorizado: um objeto novo a cada renderização reiniciaria o formulário
-  const editDefaultValues = useMemo<CreateProductInput | undefined>(() => {
-    if (!editingProduct) return undefined
-
-    return {
-      name: editingProduct.name,
-      description: editingProduct.description ?? '',
-      defaultSalePrice: editingProduct.defaultSalePrice,
-      isActive: editingProduct.isActive,
-      parts: editingProduct.parts,
-    }
-  }, [editingProduct])
-
-  const consolidatedParts = useMemo(() => {
-    const summary = new Map<string, { key: string; name: string; measurements: string; quantity: number }>()
-    daySchedules.forEach((schedule) => {
-      schedule.parts.forEach((part) => {
-        const measurements = part.measurements?.trim() ?? ''
-        const key = JSON.stringify([part.name, measurements])
-        const item = summary.get(key)
-        if (item) {
-          item.quantity += part.quantity
-        } else {
-          summary.set(key, {
-            key,
-            name: part.name,
-            measurements,
-            quantity: part.quantity,
-          })
-        }
-      })
-    })
-    return Array.from(summary.values()).sort(
-      (a, b) => a.name.localeCompare(b.name) || a.measurements.localeCompare(b.measurements, 'pt-BR', { numeric: true }),
-    )
-  }, [daySchedules])
+  const message = isLoading ? (
+    'Carregando o plano...'
+  ) : error ? (
+    <span className="text-red-700">Erro ao carregar o plano.</span>
+  ) : daySchedules.length === 0 ? (
+    <EmptyState
+      title={`Nada planejado para ${formatCalendarDate(selectedDate)}.`}
+      text="Escolha um produto e a quantidade para começar."
+    />
+  ) : null
 
   return (
     <>
-      <section className="mx-auto max-w-6xl space-y-6 screen-only">
-        <div className="flex flex-wrap items-end gap-3">
-          <label className="mr-auto text-sm font-medium text-brand-700">
-            <span className="mb-1 block">Data da produção</span>
+      <section className="mx-auto max-w-6xl space-y-5 screen-only">
+        <div className="flex flex-wrap items-center gap-3">
+          <div className="flex min-h-11 items-center gap-1 rounded-xl border border-brand-200 bg-white px-1">
+            <IconActionButton label="Dia anterior" onClick={() => changeDate(addDays(selectedDate, -1))}>
+              <PreviousIcon />
+            </IconActionButton>
+            <span className="w-8 text-center text-sm font-semibold capitalize text-brand-900">{shortWeekday(selectedDate)}</span>
             <input
               type="date"
-              className="rounded-xl border border-brand-200 bg-white px-4 py-2.5 text-sm text-brand-900 focus:border-brand-600 focus:outline-none"
+              aria-label="Data do plano"
+              className="bg-transparent text-sm font-semibold text-brand-900 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-400"
               value={selectedDate}
-              onChange={(event) => setSelectedDate(event.target.value || getLocalDateString())}
+              onChange={(event) => changeDate(event.target.value || todayLocal())}
             />
-          </label>
-          <Button
-            onClick={() => {
-              setEditingProduct(null)
-              setProductModalOpen(true)
-              setFormError(null)
-            }}
-          >
-            Cadastrar produto
+            <IconActionButton label="Próximo dia" onClick={() => changeDate(addDays(selectedDate, 1))}>
+              <NextIcon />
+            </IconActionButton>
+          </div>
+          <Button variant="secondary" onClick={() => changeDate(todayLocal())}>
+            Hoje
           </Button>
-          <Button variant="secondary" onClick={() => setCatalogOpen(true)}>
-            Ver catálogo
+          <Button variant="secondary" className="ml-auto" disabled={!ready} onClick={() => window.print()}>
+            <PrintIcon />
+            Imprimir plano
           </Button>
         </div>
 
-        {feedback && (
-          <div
-            className={`rounded-2xl border px-4 py-3 text-sm ${
-              feedbackType === 'success' ? 'border-brand-200 bg-brand-50 text-brand-700' : 'border-red-200 bg-red-50 text-red-600'
-            }`}
-          >
-            {feedback}
-          </div>
-        )}
+        <Feedback message={feedback} />
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,360px)_minmax(0,1fr)]">
-        <section className="rounded-3xl border border-brand-100 bg-white/95 p-5 text-brand-700 shadow-sm">
-          <div>
-            <h3 className="text-xl font-semibold text-brand-800">Adicionar produção</h3>
-            <p className="text-sm text-brand-800">Seleção de produto do catálogo para gerar as peças necessárias no dia.</p>
-          </div>
-
-          <form
-            noValidate
-            className="mt-4 space-y-4"
-            onSubmit={async (event) => {
-              event.preventDefault()
-              setPlanError(null)
-              if (!planProductId) {
-                setPlanError('Selecione um produto para produzir')
-                return
-              }
-
-              const quantity = Number(planQuantity)
-              if (!Number.isInteger(quantity) || quantity < 1) {
-                setPlanError('Informe uma quantidade inteira, a partir de 1')
-                return
-              }
-
-              const saved = await handleCreateSchedule({
-                productId: planProductId,
-                quantity,
-                scheduledDate: selectedDate,
-              })
-              if (saved) {
-                setPlanProductId('')
-                setPlanQuantity('1')
-              }
-            }}
-          >
-            <label className="text-sm text-brand-800">
-              <span className="mb-1 block font-semibold text-brand-700">Produto</span>
-              <select
-                className="w-full rounded-2xl border border-brand-100 px-4 py-2 text-sm text-brand-700 focus:border-brand-500 focus:outline-none"
-                value={planProductId}
-                onChange={(event) => setPlanProductId(event.target.value)}
-              >
-                <option value="">Itens do catálogo</option>
-                {products?.map((product) => (
-                  <option key={product.id} value={product.id}>
-                    {product.name}
-                  </option>
-                ))}
-              </select>
-            </label>
-
-            <label className="text-sm text-brand-800">
-              <span className="mb-1 block font-semibold text-brand-700">Quantidade</span>
+        <form
+          noValidate
+          className="rounded-2xl border border-brand-100 bg-white p-5"
+          onSubmit={(event) => {
+            event.preventDefault()
+            void handleCreateSchedule()
+          }}
+        >
+          <div className="flex flex-wrap items-center gap-3">
+            <h2 className="text-sm font-semibold text-brand-900">Adicionar ao plano</h2>
+            <select
+              aria-label="Produto"
+              className={`${fieldClasses} min-w-0 flex-1 basis-52`}
+              value={planProductId}
+              onChange={(event) => setPlanProductId(event.target.value)}
+            >
+              <option value="">Escolha um produto</option>
+              {products?.map((product) => (
+                <option key={product.id} value={product.id}>
+                  {product.name}
+                </option>
+              ))}
+            </select>
+            <label className="flex items-center gap-2 text-sm text-brand-900">
+              Quantidade
               <input
                 type="number"
                 min={1}
-                className="w-full rounded-2xl border border-brand-100 px-4 py-2 text-sm text-brand-700 focus:border-brand-500 focus:outline-none"
+                className={`${fieldClasses} w-20`}
                 value={planQuantity}
                 onChange={(event) => setPlanQuantity(event.target.value)}
               />
             </label>
-
-            <button
-              type="submit"
-              className="w-full rounded-2xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-700"
-              disabled={createSchedule.isPending}
-            >
-              {createSchedule.isPending ? 'Salvando...' : 'Adicionar ao plano'}
-            </button>
-          </form>
-
-          {planError && <p className="text-sm text-red-600">{planError}</p>}
-          {formError && <p className="text-sm text-red-600">{formError}</p>}
-        </section>
-
-        <section className="rounded-3xl border border-brand-100 bg-white/95 p-5 text-brand-700 shadow-sm">
-          <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-            <div>
-              <h3 className="text-xl font-semibold text-brand-800">Produção do dia</h3>
-              <p className="text-sm text-brand-800">Lista das produções confirmadas e das peças calculadas para o dia.</p>
-            </div>
-            <div className="flex flex-col gap-2 text-xs font-semibold text-brand-800 sm:flex-row sm:items-center sm:gap-3">
-              <span className="rounded-full border border-brand-100 px-4 py-1">Total: {totalQuantity}</span>
-              <button
-                type="button"
-                className="rounded-2xl border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-700 transition hover:bg-brand-50"
-                onClick={handlePrintPlan}
-              >
-                Imprimir plano
-              </button>
-            </div>
+            <Button type="submit" disabled={createSchedule.isPending}>
+              <PlusIcon />
+              {createSchedule.isPending ? 'Salvando...' : 'Adicionar'}
+            </Button>
           </div>
+          {planError && (
+            <p role="alert" className="mt-3 text-sm text-red-700">
+              {planError}
+            </p>
+          )}
+        </form>
 
-          <div className="mt-4 space-y-3">
-            {loadingSchedules && <p className="text-sm text-brand-800">Carregando...</p>}
-            {schedulesError && <p className="text-sm text-red-600">Erro ao carregar o plano.</p>}
-            {!loadingSchedules && !schedulesError && daySchedules.length === 0 && (
-              <p className="rounded-2xl border border-dashed border-brand-200 px-4 py-6 text-center text-sm text-brand-800">
-                Nada planejado para {formatDate(selectedDate)}.
-              </p>
-            )}
-
-            <ul className="divide-y divide-brand-100 rounded-2xl border border-brand-50 bg-white">
+        <div className="grid items-start gap-5 lg:grid-cols-[4fr_3fr]">
+          <section aria-label="Produtos do dia" className="rounded-2xl border border-brand-100 bg-white">
+            <h2 className="px-5 pb-1 pt-5 font-semibold text-brand-900">Produtos do dia</h2>
+            <Table
+              plain
+              columns={[{ label: 'Produto' }, { label: 'Qtd.', align: 'right' }, { label: 'Ações' }]}
+              message={message}
+            >
               {daySchedules.map((schedule) => {
-                const productName = schedule.product?.name ?? 'Produto'
-                const expanded = expandedScheduleId === schedule.id
+                const expanded = expandedId === schedule.id
 
                 return (
-                  <li key={schedule.id} className="p-4">
-                    <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
-                      <div className="product-header">
-                        <p className="text-xs uppercase tracking-[0.4em] text-brand-700">Produto</p>
-                        <h4 className="text-lg font-semibold text-brand-800">{productName}</h4>
-                        <p className="text-sm text-brand-800">Qtd: {schedule.quantity}</p>
-                      </div>
-
-                      <div className="flex items-center gap-2">
+                  <Fragment key={schedule.id}>
+                    <tr>
+                      <td className="px-5 py-3">
+                        <p className="font-semibold">{schedule.product?.name ?? 'Produto'}</p>
                         <button
                           type="button"
-                          className="rounded-full border border-brand-100 px-3 py-1 text-xs font-semibold text-brand-800 transition hover:bg-brand-50"
-                          onClick={() => setExpandedScheduleId(expanded ? null : schedule.id)}
+                          aria-expanded={expanded}
+                          className="text-brand-700 underline hover:text-brand-900"
+                          onClick={() => setExpandedId(expanded ? null : schedule.id)}
                         >
                           {expanded ? 'Ocultar peças' : 'Ver peças'}
                         </button>
+                      </td>
+                      <td className="px-5 py-3 text-right">{schedule.quantity.toLocaleString('pt-BR')}</td>
+                      <td className="px-5 py-3 text-right">
                         <IconActionButton
                           label="Remover do plano"
                           variant="danger"
                           onClick={() => handleDeleteSchedule(schedule)}
                           disabled={removeSchedule.isPending}
                         >
-                          <svg
-                            viewBox="0 0 24 24"
-                            className="h-4 w-4"
-                            fill="none"
-                            stroke="currentColor"
-                            strokeWidth="1.8"
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                          >
-                            <path d="M3 6h18" />
-                            <path d="M8 6V4h8v2" />
-                            <path d="M19 6l-1 14H6L5 6" />
-                            <path d="M10 11v6" />
-                            <path d="M14 11v6" />
-                          </svg>
+                          <TrashIcon />
                         </IconActionButton>
-                      </div>
-                    </div>
-
-                    {expanded && schedule.parts.length > 0 && (
-                      <div className="mt-3 overflow-x-auto">
-                        <table className="w-full text-left text-sm text-brand-700">
-                          <thead>
-                            <tr className="text-xs uppercase tracking-wide text-brand-700">
-                              <th className="pb-1">Peça</th>
-                              <th className="pb-1">Medidas</th>
-                              <th className="pb-1 text-right">Qtd.</th>
-                            </tr>
-                          </thead>
-                          <tbody>
-                            {schedule.parts.map((part) => (
-                              <tr key={part.id}>
-                                <td className="py-1 text-brand-800">{part.name}</td>
-                                <td className="py-1 text-brand-800">{part.measurements || '—'}</td>
-                                <td className="py-1 text-right text-brand-800">{part.quantity}</td>
-                              </tr>
-                            ))}
-                          </tbody>
-                        </table>
-                      </div>
+                      </td>
+                    </tr>
+                    {expanded && (
+                      <tr>
+                        <td colSpan={3} className="bg-brand-50/60 px-5 py-3">
+                          <PartsTable parts={schedule.parts} />
+                        </td>
+                      </tr>
                     )}
-                  </li>
+                  </Fragment>
                 )
               })}
-            </ul>
-          </div>
-        </section>
-      </div>
+            </Table>
+          </section>
 
-      {(productModalOpen || editingProduct) && (
-        <div className="overlay fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
-          <div className="max-h-[calc(100%-2rem)] w-full max-w-2xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
-            <div className="mb-4 flex items-center justify-between">
-              <div>
-                <p className="text-xs uppercase tracking-[0.4em] text-brand-700">{editingProduct ? 'Editar' : 'Novo'}</p>
-                <h3 className="text-xl font-semibold text-brand-700">
-                  {editingProduct ? editingProduct.name : 'Adicionar produto'}
-                </h3>
-              </div>
-              <button
-                type="button"
-                className="text-sm font-semibold text-brand-800 hover:text-brand-700"
-                onClick={() => {
-                  setProductModalOpen(false)
-                  setEditingProduct(null)
-                  setFormError(null)
-                }}
+          {ready && daySchedules.length > 0 && (
+            <section aria-label="Peças para separar" className="rounded-2xl border border-brand-100 bg-white">
+              <h2 className="px-5 pb-1 pt-5 font-semibold text-brand-900">Peças para separar</h2>
+              <Table
+                plain
+                columns={[{ label: 'Peça' }, { label: 'Medidas' }, { label: 'Qtd.', align: 'right' }]}
+                message={partTotals.length === 0 ? 'Não há peças cadastradas.' : null}
+                footer={
+                  <tr>
+                    <td className="px-5 py-3" colSpan={2}>
+                      Total
+                    </td>
+                    <td className="px-5 py-3 text-right">{countParts(partTotals).toLocaleString('pt-BR')}</td>
+                  </tr>
+                }
               >
-                Fechar
-              </button>
-            </div>
-
-            {formError && (
-              <div className="mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-600">
-                {formError}
-              </div>
-            )}
-
-            <ProductForm
-              defaultValues={editDefaultValues}
-              onSubmit={editingProduct ? handleUpdateProduct : handleCreateProduct}
-              isSubmitting={createProduct.isPending || updateProduct.isPending}
-            />
-          </div>
+                {partTotals.map((part) => (
+                  <tr key={part.key}>
+                    <td className="px-5 py-3 font-semibold">{part.name}</td>
+                    <td className="px-5 py-3">{part.measurements || '—'}</td>
+                    <td className="px-5 py-3 text-right">{part.quantity.toLocaleString('pt-BR')}</td>
+                  </tr>
+                ))}
+              </Table>
+            </section>
+          )}
         </div>
-      )}
-
-      {catalogOpen && (
-        <div className="overlay fixed inset-0 z-40 flex items-center justify-center bg-black/40 px-4">
-          <div className="relative w-full max-w-4xl rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
-            <header className="mb-4 flex flex-col gap-2 text-brand-700 md:flex-row md:items-center md:justify-between">
-              <div>
-                <p className="text-xs uppercase tracking-[0.4em] text-brand-700">Catálogo</p>
-                <h3 className="text-2xl font-semibold">Produtos e peças</h3>
-              </div>
-              <div className="flex gap-3">
-                <button
-                  type="button"
-                  className="rounded-2xl border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-800 transition hover:bg-brand-50"
-                  onClick={() => setCatalogOpen(false)}
-                >
-                  Fechar
-                </button>
-                <button
-                  type="button"
-                  className="inline-flex items-center gap-2 rounded-2xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-brand-700"
-                  onClick={() => {
-                    setCatalogOpen(false)
-                    setEditingProduct(null)
-                    setProductModalOpen(true)
-                    setFormError(null)
-                  }}
-                >
-                  <span aria-hidden>＋</span>
-                  Novo produto
-                </button>
-              </div>
-            </header>
-
-            <div className="max-h-[60vh] overflow-y-auto">
-              {products && products.length > 0 ? (
-                <ul className="divide-y divide-brand-100 rounded-2xl border border-brand-50 bg-brand-50/40">
-                  {products.map((product) => {
-                    const expanded = expandedCatalogId === product.id
-                    return (
-                      <li key={product.id} className="p-4">
-                        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-                          <div className="text-brand-700">
-                            <h4 className="text-lg font-semibold text-brand-800">{product.name}</h4>
-                            {product.description && <p className="text-sm text-brand-800">{product.description}</p>}
-                            <p className="text-xs text-brand-700">{product.parts.length} peça(s)</p>
-                          </div>
-                          <div className="flex flex-wrap gap-2">
-                            <button
-                              type="button"
-                              className="rounded-full border border-brand-200 px-3 py-1 text-xs font-semibold text-brand-800 transition hover:bg-brand-50"
-                              onClick={() => setExpandedCatalogId(expanded ? null : product.id)}
-                            >
-                              {expanded ? 'Ocultar peças' : 'Ver peças'}
-                            </button>
-                            <IconActionButton label="Editar produto" onClick={() => handleEditProduct(product)}>
-                              <svg
-                                viewBox="0 0 24 24"
-                                className="h-4 w-4"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="1.8"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                              >
-                                <path d="M3 21h4l11-11a2.121 2.121 0 0 0-3-3L4 18v3z" />
-                                <path d="m14.5 5.5 3 3" />
-                              </svg>
-                            </IconActionButton>
-                            <IconActionButton
-                              label="Remover produto"
-                              variant="danger"
-                              onClick={() => handleDeleteProduct(product)}
-                              disabled={removeProduct.isPending}
-                            >
-                              <svg
-                                viewBox="0 0 24 24"
-                                className="h-4 w-4"
-                                fill="none"
-                                stroke="currentColor"
-                                strokeWidth="1.8"
-                                strokeLinecap="round"
-                                strokeLinejoin="round"
-                              >
-                                <path d="M3 6h18" />
-                                <path d="M8 6V4h8v2" />
-                                <path d="M19 6l-1 14H6L5 6" />
-                                <path d="M10 11v6" />
-                                <path d="M14 11v6" />
-                              </svg>
-                            </IconActionButton>
-                          </div>
-                        </div>
-
-                        {expanded && (
-                          <div className="mt-3 overflow-x-auto">
-                            {product.parts.length > 0 ? (
-                              <table className="w-full text-left text-sm text-brand-700">
-                                <thead>
-                                  <tr className="text-xs uppercase tracking-wide text-brand-700">
-                                    <th className="pb-1">Peça</th>
-                                    <th className="pb-1">Medidas</th>
-                                    <th className="pb-1 text-right">Qtd.</th>
-                                  </tr>
-                                </thead>
-                                <tbody>
-                                  {product.parts.map((part) => (
-                                    <tr key={part.id}>
-                                      <td className="py-1 text-brand-800">{part.name}</td>
-                                      <td className="py-1 text-brand-800">{part.measurements || '—'}</td>
-                                      <td className="py-1 text-right text-brand-800">{part.quantity}</td>
-                                    </tr>
-                                  ))}
-                                </tbody>
-                              </table>
-                            ) : (
-                              <p className="text-sm text-brand-800">Sem peças cadastradas.</p>
-                            )}
-                          </div>
-                        )}
-                      </li>
-                    )
-                  })}
-                </ul>
-              ) : (
-                <p className="rounded-2xl border border-dashed border-brand-200 px-4 py-6 text-center text-sm text-brand-800">
-                  Nenhum produto cadastrado ainda.
-                </p>
-              )}
-            </div>
-          </div>
-        </div>
-      )}
       </section>
 
       <section className="print-only hidden">
@@ -676,7 +363,7 @@ export const Production = () => {
         `}</style>
         <header>
           <p style={{ textTransform: 'uppercase', letterSpacing: '.3em', fontSize: '0.75rem', marginBottom: '4px' }}>Bella Design</p>
-          <h2 style={{ fontSize: '2rem', margin: 0 }}>Plano diário – {formatDate(selectedDate)}</h2>
+          <h2 style={{ fontSize: '2rem', margin: 0 }}>Plano diário – {formatCalendarDate(selectedDate)}</h2>
           <p style={{ margin: '4px 0 12px' }}>Resumo das peças necessárias para o dia.</p>
         </header>
         {daySchedules.length > 0 ? (
@@ -715,7 +402,7 @@ export const Production = () => {
 
             <div className="print-section">
               <h3 style={{ margin: '0 0 8px', fontWeight: 700 }}>Lista total de peças</h3>
-              {consolidatedParts.length > 0 ? (
+              {partTotals.length > 0 ? (
                 <table>
                   <thead>
                     <tr>
@@ -725,7 +412,7 @@ export const Production = () => {
                     </tr>
                   </thead>
                   <tbody>
-                    {consolidatedParts.map((part) => (
+                    {partTotals.map((part) => (
                       <tr key={part.key}>
                         <td>{part.name}</td>
                         <td>{part.measurements || '—'}</td>
@@ -740,7 +427,7 @@ export const Production = () => {
             </div>
           </>
         ) : (
-          <p>Nenhum item planejado para {formatDate(selectedDate)}.</p>
+          <p>Nenhum item planejado para {formatCalendarDate(selectedDate)}.</p>
         )}
       </section>
     </>

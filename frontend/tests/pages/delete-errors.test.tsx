@@ -4,6 +4,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Customers } from '../../src/pages/customers'
 import { Production } from '../../src/pages/production'
+import { Products } from '../../src/pages/products'
 import { customer, fakeApi, refuse, renderPage } from './fake-api'
 
 const product = {
@@ -34,11 +35,11 @@ describe('exclusão recusada pelo servidor', () => {
   it('produto com produção: mostra a mensagem do 409', async () => {
     const message = 'Não é possível excluir o produto porque ele possui produção planejada.'
     fakeApi({ 'GET /api/products': [product], 'DELETE /api/products/p1': refuse(409, message) })
-    renderPage(<Production />)
+    renderPage(<Products />)
     const user = userEvent.setup()
 
-    await user.click(screen.getByRole('button', { name: 'Ver catálogo' }))
-    await user.click(await screen.findByRole('button', { name: 'Remover produto' }))
+    await user.click(await screen.findByRole('button', { name: 'Mais opções' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Remover produto' }))
 
     expect(await screen.findByText(message)).toBeInTheDocument()
   })

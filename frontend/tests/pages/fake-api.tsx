@@ -41,7 +41,7 @@ export function fakeApi(routes: Record<string, unknown>) {
     sent.push({ method, url, body: typeof config.data === 'string' ? JSON.parse(config.data) : undefined })
 
     const route = routes[`${method} ${url}`]
-    const result = typeof route === 'function' ? (route as Handler)(config) : route
+    const result = typeof route === 'function' ? await (route as Handler)(config) : route
     const response: AxiosResponse = { data: result ?? [], status: 200, statusText: '', headers: {}, config }
 
     if (result instanceof Refusal) {

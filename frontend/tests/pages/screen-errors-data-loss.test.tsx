@@ -2,12 +2,14 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { Customers } from '../../src/pages/customers'
 import { Expenses } from '../../src/pages/expenses'
 import { Orders } from '../../src/pages/orders'
 import { Production } from '../../src/pages/production'
+import { Products } from '../../src/pages/products'
 import { ServiceOrders } from '../../src/pages/service-orders'
 import { createQueryClient } from '../test-utils'
 import { customer, expense, fakeApi, order, product, refuse, renderPage, schedule } from './fake-api'
@@ -60,10 +62,10 @@ describe('item 1: erro ao salvar não limpa o que foi digitado', () => {
 
   it('novo produto', async () => {
     fakeApi({ 'POST /api/products': refuse(400, message) })
-    renderPage(<Production />)
+    renderPage(<Products />)
     const user = userEvent.setup()
 
-    await user.click(screen.getByRole('button', { name: 'Cadastrar produto' }))
+    await user.click(screen.getByRole('button', { name: 'Novo produto' }))
     await user.type(screen.getByLabelText('Nome*'), 'Bancada')
     await type(user, screen.getByLabelText('Preço padrão*'), '900')
     await user.type(screen.getByLabelText('Nome'), 'Tampo')
@@ -107,7 +109,7 @@ describe('item 1: erro ao salvar não limpa o que foi digitado', () => {
     await user.selectOptions(screen.getByLabelText('Produto'), 'p1')
     // selecionar tudo e digitar: o campo não aceita ficar vazio
     await user.type(screen.getByLabelText('Quantidade'), '5', { initialSelectionStart: 0, initialSelectionEnd: 1 })
-    await user.click(screen.getByRole('button', { name: 'Adicionar ao plano' }))
+    await user.click(screen.getByRole('button', { name: 'Adicionar' }))
     await refused()
 
     expect(screen.getByLabelText('Produto')).toHaveValue('p1')
@@ -135,9 +137,13 @@ const inRow = (text: string, button: string) => async (user: User) => {
   await user.click(within(await rowOf(text)).getByRole('button', { name: button }))
 }
 
-const inCatalog = (button: string) => async (user: User) => {
-  if (!screen.queryByText('Produtos e peças')) await user.click(screen.getByRole('button', { name: 'Ver catálogo' }))
-  await user.click(await screen.findByRole('button', { name: button }))
+const inMenu = (text: string, option: string) => async (user: User) => {
+  await user.click(within((await screen.findByText(text)).closest('tr')!).getByRole('button', { name: 'Mais opções' }))
+  await user.click(screen.getByRole('menuitem', { name: option }))
+}
+
+const editProduct = async (user: User) => {
+  await user.click(await screen.findByRole('button', { name: 'Editar produto' }))
 }
 
 const editCases: EditCase[] = [
@@ -189,7 +195,7 @@ const editCases: EditCase[] = [
   },
   {
     name: 'produto',
-    page: <Production />,
+    page: <Products />,
     listRoute: 'GET /api/products',
     record: product(),
     another: product({ id: 'p2', name: 'Mesa' }),
@@ -197,8 +203,8 @@ const editCases: EditCase[] = [
     putRoute: 'PUT /api/products/p1',
     deleteRoute: 'DELETE /api/products/p1',
     removed: 'Produto removido!',
-    remove: inCatalog('Remover produto'),
-    edit: inCatalog('Editar produto'),
+    remove: inMenu('Armário', 'Remover produto'),
+    edit: editProduct,
     field: () => screen.getByLabelText('Nome*'),
     save: 'Salvar produto',
   },
@@ -247,7 +253,7 @@ describe('item 2: a edição não volta sozinha aos valores antigos', () => {
     const list = [c.record]
     fakeApi({ [c.listRoute]: () => [...list] })
     const queryClient = createQueryClient()
-    render(<QueryClientProvider client={queryClient}>{c.page}</QueryClientProvider>)
+    render(<MemoryRouter><QueryClientProvider client={queryClient}>{c.page}</QueryClientProvider></MemoryRouter>)
     const user = userEvent.setup()
 
     await c.edit(user)
@@ -295,9 +301,9 @@ describe('item 3: medidas das peças', () => {
 
   const openEdit = async () => {
     const sent = fakeApi({ 'GET /api/products': [measured], 'PUT /api/products/p1': measured })
-    renderPage(<Production />)
+    renderPage(<Products />)
     const user = userEvent.setup()
-    await inCatalog('Editar produto')(user)
+    await editProduct(user)
     return { sent, user }
   }
 
@@ -342,19 +348,19 @@ describe('item 3: medidas das peças', () => {
   it('aparecem no catálogo, no plano do dia e na impressão', async () => {
     const planned = schedule({ product: measured, parts: measured.parts })
     fakeApi({ 'GET /api/products': [measured], 'GET /api/productionSchedules': [planned] })
-    renderPage(<Production />)
+    const { unmount } = renderPage(<Production />)
     const user = userEvent.setup()
     const print = () => document.querySelector<HTMLElement>('.print-only')!
 
     await user.click(await screen.findByRole('button', { name: 'Ver peças' }))
-    const plan = screen.getByText('Produção do dia').closest('section')!
+    const plan = screen.getByRole('region', { name: 'Produtos do dia' })
     expect(plan).toHaveTextContent('50 cm')
     expect(print()).toHaveTextContent('50 cm')
 
-    await user.click(screen.getByRole('button', { name: 'Ver catálogo' }))
-    const catalog = screen.getByText('Produtos e peças').closest<HTMLElement>('div.relative')!
-    await user.click(within(catalog).getByRole('button', { name: 'Ver peças' }))
-    expect(catalog).toHaveTextContent('50 cm')
+    unmount()
+    renderPage(<Products />)
+    await user.click(await screen.findByRole('button', { name: 'Ver peças' }))
+    expect(screen.getByText('Lateral').closest('tr')).toHaveTextContent('50 cm')
   })
 })
 

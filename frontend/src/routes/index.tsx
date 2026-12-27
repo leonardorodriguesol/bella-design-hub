@@ -8,6 +8,7 @@ import { Orders } from '../pages/orders'
 import { ServiceOrders } from '../pages/service-orders'
 import { Expenses } from '../pages/expenses'
 import { Production } from '../pages/production'
+import { Products } from '../pages/products'
 import { Backup } from '../pages/backup'
 import { Help } from '../pages/help'
 
@@ -23,6 +24,7 @@ export const router = createBrowserRouter([
       { path: 'service-orders', element: <ServiceOrders /> },
       { path: 'expenses', element: <Expenses /> },
       { path: 'production', element: <Production /> },
+      { path: 'products', element: <Products /> },
       { path: 'backup', element: <Backup /> },
       { path: 'help', element: <Help /> },
     ],

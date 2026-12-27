@@ -22,7 +22,7 @@ describe('menu e topo', () => {
     const groups = within(menu()).getAllByRole('group').map((group) => group.getAttribute('aria-label'))
     expect(groups).toEqual(['Vendas', 'Oficina', 'Dinheiro'])
     expect(names(screen.getByRole('group', { name: 'Vendas' }))).toEqual(['Clientes', 'Pedidos', 'Ordens de serviço'])
-    expect(names(screen.getByRole('group', { name: 'Oficina' }))[0]).toBe('Plano do dia')
+    expect(names(screen.getByRole('group', { name: 'Oficina' }))).toEqual(['Plano do dia', 'Produtos'])
     expect(names(screen.getByRole('group', { name: 'Dinheiro' }))).toEqual(['Despesas', 'Financeiro'])
 
     const footer = screen.getByRole('navigation', { name: 'Backup, ajuda e menu' })
@@ -59,7 +59,7 @@ describe('menu e topo', () => {
     expect(topBar()).toHaveTextContent(/^Ajuda$/)
   })
 
-  it.each(['/customers', '/orders', '/service-orders', '/expenses', '/production'])(
+  it.each(['/customers', '/orders', '/service-orders', '/expenses', '/production', '/products'])(
     '%s: em falha, o topo não mostra número',
     async (path) => {
       const failed = refuse(400, 'Falhou.')
@@ -69,6 +69,7 @@ describe('menu e topo', () => {
         'GET /api/serviceOrders': failed,
         'GET /api/expenses': failed,
         'GET /api/productionSchedules': failed,
+        'GET /api/products': failed,
       })
       renderRoutes(path)
       expect(topBar().textContent).not.toMatch(/\d/)
