@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 
 import { useOrders } from '../../hooks/useOrders'
 import { useExpenses } from '../../hooks/useExpenses'
+import { useServiceOrders } from '../../hooks/useServiceOrders'
 import { getMonthRange, parseCalendarDate, todayLocal } from '../../lib/dates'
 
 export const Finance = () => {
@@ -9,6 +10,7 @@ export const Finance = () => {
 
   const { data: orders, isLoading: ordersLoading, error: ordersError } = useOrders()
   const { data: expenses, isLoading: expensesLoading, error: expensesError } = useExpenses()
+  const { data: serviceOrders, isLoading: serviceOrdersLoading, error: serviceOrdersError } = useServiceOrders()
 
   const period = useMemo(() => getMonthRange(selectedMonth), [selectedMonth])
 
@@ -41,17 +43,24 @@ export const Finance = () => {
 
   const summary = useMemo(() => {
     const totalOrders = deliveredOrders.length
-    const totalRevenue = deliveredOrders.reduce((sum, order) => sum + order.totalAmount, 0)
+    const deliveredIds = new Set(deliveredOrders.map((order) => order.id))
+    // os extras seguem o pedido: contam no mês dele, e não na data da OS
+    const totalExtras = (serviceOrders ?? [])
+      .filter((serviceOrder) => serviceOrder.status !== 'Cancelled' && deliveredIds.has(serviceOrder.orderId))
+      .flatMap((serviceOrder) => serviceOrder.items)
+      .filter((item) => item.isExtra)
+      .reduce((sum, item) => sum + item.quantity * item.unitPrice, 0)
+    const totalRevenue = deliveredOrders.reduce((sum, order) => sum + order.totalAmount, totalExtras)
     const totalExpenses = filteredExpenses.reduce((sum, expense) => sum + expense.amount, 0)
 
-    return { totalOrders, totalRevenue, totalExpenses }
-  }, [deliveredOrders, filteredExpenses])
+    return { totalOrders, totalExtras, totalRevenue, totalExpenses }
+  }, [deliveredOrders, filteredExpenses, serviceOrders])
 
-  const loading = ordersLoading || expensesLoading
+  const loading = ordersLoading || expensesLoading || serviceOrdersLoading
   const periodLabel = period.start.toLocaleDateString('pt-BR', { month: 'long', year: 'numeric' })
   const periodBalance = summary.totalRevenue - summary.totalExpenses
-  // o resultado depende das duas buscas: sem uma delas, nenhum valor é confiável
-  const failed = Boolean(ordersError || expensesError)
+  // o resultado depende das três buscas: sem uma delas, nenhum valor é confiável
+  const failed = Boolean(ordersError || expensesError || serviceOrdersError)
   const hasNoData = !loading && !failed && deliveredOrders.length === 0 && filteredExpenses.length === 0
 
   return (
@@ -62,7 +71,7 @@ export const Finance = () => {
             <p className="text-sm uppercase tracking-[0.3em] text-brand-400">Financeiro</p>
             <h1 className="text-3xl font-semibold text-brand-800">Visão mensal do caixa</h1>
             <p className="text-sm text-brand-500">
-              Faturamento com pedidos entregues e despesas registradas no período selecionado.
+              Faturamento com pedidos entregues, seus serviços extras e despesas registradas no período selecionado.
             </p>
           </div>
 
@@ -105,7 +114,11 @@ export const Finance = () => {
           <p className="mt-3 text-2xl font-semibold text-brand-800">
             {loading ? '—' : summary.totalRevenue.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
           </p>
-          <p className="mt-1 text-xs text-brand-500">Soma dos pedidos entregues</p>
+          <p className="mt-1 text-xs text-brand-500">
+            {!loading && summary.totalExtras > 0
+              ? `Inclui ${summary.totalExtras.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} em serviços extras`
+              : 'Soma dos pedidos entregues'}
+          </p>
         </article>
 
         <article className="rounded-2xl border border-brand-100 bg-white p-5 shadow-sm">
