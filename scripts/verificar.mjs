@@ -119,7 +119,10 @@ async function packageDesktop() {
 }
 
 const files = everything ? [] : changedFiles()
-const inFrontend = files.filter((file) => file.startsWith('frontend/') && !file.endsWith('.md'))
+// o manual é a tela de ajuda: quem confere o texto é o teste dela
+const inFrontend = files
+  .map((file) => (file === 'docs/manual.md' ? 'frontend/tests/pages/help.test.tsx' : file))
+  .filter((file) => file.startsWith('frontend/') && !file.endsWith('.md'))
 const inFolder = (folder) => files.filter((file) => file.startsWith(`${folder}/`) && !file.endsWith('.md'))
 const inShared = inFolder('shared').length > 0
 const inServer = inFolder('server').length > 0

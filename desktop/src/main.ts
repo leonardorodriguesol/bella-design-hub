@@ -1,13 +1,13 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { app, BrowserWindow, dialog } from 'electron'
+import { app, BrowserWindow, dialog, ipcMain } from 'electron'
 import { BackupError } from '../../server/src/db/backup.ts'
 import { CorruptDatabaseError } from '../../server/src/db/client.ts'
 import { createFileLog, describeError } from '../../server/src/lib/log.ts'
 import { startServer } from '../../server/src/server.ts'
 import { exportWithDialog, restoreWithDialog, startDailyBackup } from './backup.ts'
-import { setMenu } from './menu.ts'
+import { setShortcuts } from './menu.ts'
 import { runSmokeTest } from './smoke-test.ts'
 import { createWindow } from './window.ts'
 
@@ -64,7 +64,7 @@ function start() {
     app.exit(1)
   }
 
-  /** O menu não é alcançável com o banco danificado, por isso a restauração é oferecida aqui. */
+  /** A tela de backup não é alcançável com o banco danificado, por isso a restauração é oferecida aqui. */
   const failCorrupt = async (error: CorruptDatabaseError) => {
     log(describeError(error))
     for (;;) {
@@ -134,21 +134,27 @@ function start() {
         .catch(fail)
         .finally(() => (busy = false))
     }
-    setMenu({
-      onExport: once(() => exportWithDialog(mainWindow, server.sqlite, log)),
-      onRestore: once(async () => {
-        const closeForRestore = () => {
-          leaving = true
-          return close()
-        }
-        if (await restoreWithDialog({ ...files, window: mainWindow, close: closeForRestore })) restart()
-      }),
+    // só a janela principal pode pedir
+    const onRequest = (channel: string, action: () => Promise<void>) => {
+      const run = once(action)
+      ipcMain.on(channel, (event) => {
+        if (event.sender === mainWindow.webContents) run()
+      })
+    }
+    onRequest('export-backup', () => exportWithDialog(mainWindow, server.sqlite, log))
+    onRequest('restore-backup', async () => {
+      const closeForRestore = () => {
+        leaving = true
+        return close()
+      }
+      if (await restoreWithDialog({ ...files, window: mainWindow, close: closeForRestore })) restart()
     })
+    setShortcuts()
 
     try {
       await mainWindow.loadURL(server.url)
     } catch (error) {
-      // recarregar pelo menu também interrompe a primeira carga
+      // recarregar também interrompe a primeira carga
       const aborted = error instanceof Error && 'code' in error && error.code === 'ERR_ABORTED'
       if (!leaving && !aborted) throw error
     }

@@ -1,4 +1,4 @@
-// Gera o React em frontend/dist/ e junta a janela e o servidor em um arquivo só, em desktop/dist/.
+// Gera o React em frontend/dist/ e, em desktop/dist/, junta a janela e o servidor em um arquivo só, mais o preload da tela.
 import { spawnSync } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -17,8 +17,9 @@ if (vite.status !== 0) process.exit(1)
 
 await build({
   absWorkingDir: desktop,
-  entryPoints: ['src/main.ts'],
-  outfile: 'dist/main.cjs',
+  entryPoints: ['src/main.ts', 'src/preload.ts'],
+  outdir: 'dist',
+  outExtension: { '.js': '.cjs' },
   bundle: true,
   platform: 'node',
   format: 'cjs',

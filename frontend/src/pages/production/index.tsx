@@ -471,8 +471,8 @@ export const Production = () => {
       </div>
 
       {(productModalOpen || editingProduct) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
-          <div className="max-h-[calc(100vh-2rem)] w-full max-w-2xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
+        <div className="overlay fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
+          <div className="max-h-[calc(100%-2rem)] w-full max-w-2xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div>
                 <p className="text-xs uppercase tracking-[0.4em] text-brand-400">{editingProduct ? 'Editar' : 'Novo'}</p>
@@ -509,7 +509,7 @@ export const Production = () => {
       )}
 
       {catalogOpen && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 px-4">
+        <div className="overlay fixed inset-0 z-40 flex items-center justify-center bg-black/40 px-4">
           <div className="relative w-full max-w-4xl rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
             <header className="mb-4 flex flex-col gap-2 text-brand-700 md:flex-row md:items-center md:justify-between">
               <div>

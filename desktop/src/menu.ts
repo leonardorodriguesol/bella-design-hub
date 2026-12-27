@@ -1,43 +1,20 @@
 import { app, Menu, type MenuItemConstructorOptions } from 'electron'
 
-interface MenuActions {
-  onExport: () => void
-  onRestore: () => void
-}
-
-export function setMenu({ onExport, onRestore }: MenuActions) {
+/** A janela não mostra a barra de menu: este menu só mantém os atalhos do teclado (copiar, zoom, recarregar). */
+export function setShortcuts() {
   const view: MenuItemConstructorOptions[] = [
-    { role: 'zoomIn', label: 'Aumentar zoom' },
-    { role: 'zoomOut', label: 'Diminuir zoom' },
-    { role: 'resetZoom', label: 'Tamanho normal' },
-    { type: 'separator' },
-    { role: 'reload', label: 'Recarregar' },
+    { role: 'zoomIn' },
+    // Ctrl e a tecla "=", sem precisar do Shift
+    { role: 'zoomIn', accelerator: 'CommandOrControl+=' },
+    { role: 'zoomOut' },
+    { role: 'resetZoom' },
+    { role: 'reload' },
   ]
-  if (!app.isPackaged) view.push({ role: 'toggleDevTools', label: 'Ferramentas de desenvolvedor' })
+  if (!app.isPackaged) view.push({ role: 'toggleDevTools' })
 
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
-      {
-        label: 'Arquivo',
-        submenu: [
-          { label: 'Exportar backup...', click: onExport },
-          { label: 'Restaurar backup...', click: onRestore },
-          { type: 'separator' },
-          { role: 'quit', label: 'Sair' },
-        ],
-      },
-      {
-        label: 'Editar',
-        submenu: [
-          { role: 'undo', label: 'Desfazer' },
-          { role: 'redo', label: 'Refazer' },
-          { type: 'separator' },
-          { role: 'cut', label: 'Recortar' },
-          { role: 'copy', label: 'Copiar' },
-          { role: 'paste', label: 'Colar' },
-          { role: 'selectAll', label: 'Selecionar tudo' },
-        ],
-      },
+      { role: 'editMenu' },
       { label: 'Exibir', submenu: view },
     ]),
   )

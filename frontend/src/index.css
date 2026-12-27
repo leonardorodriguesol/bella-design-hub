@@ -20,3 +20,23 @@
     background-image: linear-gradient(135deg, theme('colors.brand.50'), theme('colors.brand.100'));
   }
 }
+
+/* No programa instalado, o topo da tela faz o papel da barra de título: arrasta a janela e
+   divide o canto direito com os botões do Windows. No navegador, nada disso tem efeito. */
+@layer components {
+  .window-bar {
+    -webkit-app-region: drag;
+  }
+
+  .window-bar :is(a, button),
+  .overlay > * {
+    -webkit-app-region: no-drag;
+  }
+
+  /* o conteúdo por cima da tela não fica atrás dos botões da janela */
+  .overlay {
+    /* o space-y da página daria margem e deixaria uma faixa descoberta no topo */
+    margin: 0 !important;
+    padding-top: env(titlebar-area-height, 0px);
+  }
+}

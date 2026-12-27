@@ -7,7 +7,8 @@ Programa instalável para Windows, com os dados no próprio computador.
 - `frontend/`: telas em React 19, Vite, TypeScript, React Query e Tailwind
 - `server/`: API em TypeScript com Hono, Drizzle e SQLite; migrações, seed e backup
 - `shared/`: schemas Zod do servidor e tipos usados também pelas telas
-- `desktop/`: janela em Electron, menu e instalador
+- `desktop/`: janela em Electron, backup e instalador
+- `docs/`: manual de uso (é a tela Ajuda do programa) e guia de desenvolvimento. Mudou uma tela, atualize `docs/manual.md`
 
 ## Como trabalhar
 - Responda em português do Brasil. Interface e mensagens de erro também; nomes no código em inglês.
