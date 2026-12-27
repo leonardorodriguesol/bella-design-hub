@@ -42,4 +42,19 @@ describe('banco SQLite', () => {
     expect(sqlite.pragma('foreign_keys', { simple: true })).toBe(1)
     sqlite.close()
   })
+
+  it('não deixa no arquivo os dados do cliente excluído', () => {
+    const file = path.join(folder, 'test.db')
+    const { sqlite, db } = openDatabase(file)
+    runMigrations(db, migrationsDir)
+    const name = 'Cliente Que Pediu Exclusão'
+    const id = crypto.randomUUID()
+    db.insert(customers).values({ id, name, createdAt: '2026-02-01T12:00:00.000Z' }).run()
+    expect(fs.readFileSync(file).includes(name)).toBe(true)
+
+    db.delete(customers).run()
+    sqlite.close()
+
+    expect(fs.readFileSync(file).includes(name)).toBe(false)
+  })
 })

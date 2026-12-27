@@ -6,6 +6,9 @@ import { z } from 'zod'
 import { quantitySchema, requiredTextSchema } from '../../../shared/src/common.ts'
 import { createApp } from '../app.ts'
 import { openDatabase } from '../db/client.ts'
+import { runMigrations } from '../db/migrate.ts'
+import { migrationsDir } from '../test/backup-fixtures.ts'
+import { expectSecurityHeaders } from '../test/security-headers.ts'
 import { BusinessError, ConflictError, NotFoundError } from './errors.ts'
 import { parseBody, parseQuery } from './validation.ts'
 
@@ -104,5 +107,78 @@ describe('erros e validação da API', () => {
 
     expect(response.status).toBe(400)
     expect(await response.json()).toEqual({ message: 'Corpo da requisição inválido.' })
+  })
+
+  describe('limite de tamanho do corpo', () => {
+    const LIMIT = 1024 * 1024
+    /** JSON válido com exatamente `bytes` bytes: o espaço no fim não muda o conteúdo. */
+    const bodyOf = (bytes: number) => JSON.stringify({ name: 'Ana', items: [] }).padEnd(bytes, ' ')
+    const send = (body: string, headers: Record<string, string> = {}) =>
+      app.request('http://127.0.0.1:3001/api/teste', {
+        method: 'POST',
+        headers: { host: '127.0.0.1:3001', 'content-type': 'application/json', ...headers },
+        body,
+      })
+
+    it('aceita o corpo no limite', async () => {
+      expect((await send(bodyOf(LIMIT))).status).toBe(201)
+      expect((await send(bodyOf(LIMIT), { 'content-length': String(LIMIT) })).status).toBe(201)
+    })
+
+    it.each<[string, Record<string, string>]>([
+      ['com Content-Length', { 'content-length': String(LIMIT + 1) }],
+      ['sem Content-Length', {}],
+    ])('recusa com 413 o corpo acima do limite, %s', async (_, headers) => {
+      const response = await send(bodyOf(LIMIT + 1), headers)
+
+      expect(response.status).toBe(413)
+      expect(await response.json()).toEqual({ message: 'Os dados enviados são grandes demais.' })
+    })
+
+    it('não grava o cadastro recusado', async () => {
+      runMigrations(connection.db, migrationsDir)
+      const create = (body: string) =>
+        app.request('http://127.0.0.1:3001/api/customers', {
+          method: 'POST',
+          headers: { host: '127.0.0.1:3001', 'content-type': 'application/json' },
+          body,
+        })
+      const customer = JSON.stringify({ name: 'Ana' })
+
+      expect((await create(customer.padEnd(LIMIT + 1, ' '))).status).toBe(413)
+      expect(await (await get('/api/customers')).json()).toEqual([])
+      expect((await create(customer)).status).toBe(201)
+    })
+
+    it('acesso de fora e envio sem JSON continuam recusados antes do tamanho', async () => {
+      const body = bodyOf(LIMIT + 1)
+
+      expect((await send(body, { host: 'site-malicioso.com' })).status).toBe(403)
+      expect((await send(body, { origin: 'https://site-malicioso.com' })).status).toBe(403)
+      expect((await send(body, { 'content-type': 'text/plain' })).status).toBe(415)
+    })
+  })
+
+  describe('cabeçalhos de segurança', () => {
+    const call = (url: string, init: { method?: string; headers?: Record<string, string>; body?: string } = {}) =>
+      app.request(`http://127.0.0.1:3001${url}`, { ...init, headers: { host: '127.0.0.1:3001', ...init.headers } })
+    const json = { 'content-type': 'application/json' }
+
+    it.each<[number, string, Parameters<typeof call>[1]?]>([
+      [200, '/health'],
+      [200, '/api/teste?quantity=1'],
+      [400, '/api/regra'],
+      [403, '/api/teste', { headers: { host: 'site-malicioso.com' } }],
+      [404, '/api/inexistente'],
+      [413, '/api/teste', { method: 'POST', headers: json, body: ' '.repeat(1024 * 1024 + 1) }],
+      [415, '/api/teste', { method: 'POST', body: 'x' }],
+      [500, '/api/inesperado'],
+    ])('vêm na resposta %i de %s', async (status, url, init) => {
+      const response = await call(url, init)
+
+      expect(response.status).toBe(status)
+      expectSecurityHeaders(response.headers)
+      expect(response.headers.get('cache-control')).toBe(url.startsWith('/api/') ? 'no-store' : null)
+    })
   })
 })

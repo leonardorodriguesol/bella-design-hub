@@ -12,10 +12,20 @@ Programa instalável para Windows, com os dados no próprio computador.
 
 ## Como trabalhar
 - Responda em português do Brasil. Interface e mensagens de erro também; nomes no código em inglês.
-- Mudança no projeto: `planejar` grava o plano em `local/tarefas/`; `executar` implementa. Pedido pequeno vai direto no `executar`.
+- O fluxo é o plugin `bond` (repositório `bond-fluxo`). Mudança no projeto: `/bond:planejar` grava o plano em `local/tarefas/`; `/bond:executar` implementa. Pedido pequeno vai direto no `/bond:executar`.
 - Não faça commit nem push, a menos que o usuário peça.
 - Faça só o que foi pedido. Problema fora do escopo: avise, não corrija.
 - Dependência nova só com aprovação.
+
+## Bond
+- Verificar: `node scripts/verificar.mjs`
+- Isolamento: branch
+- Branch base: main
+- Modo: com paradas
+- Commit local por parte no modo até o fim: não
+- Áreas de risco (no mínimo tarefa média): banco, dinheiro, segurança e contrato da API
+- Revisor com opus: partes que mexem com dinheiro, segurança ou dados existentes
+- Documentos a atualizar: `docs/manual.md`, quando mudar uma tela
 
 ## Verificar
 `node scripts/verificar.mjs` confere só o que mudou; `--tudo` confere o projeto inteiro.

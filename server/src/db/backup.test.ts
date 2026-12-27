@@ -234,6 +234,30 @@ describe('restauração', () => {
     sqlite.close()
   }
 
+  const TRIGGER = 'create trigger espiao after insert on customers begin delete from customers; end'
+
+  /** Muda o tipo gravado do gatilho. Com 'TRIGGER', o SQLite ainda o executa. */
+  const disguiseTrigger = (type: string | null) => {
+    alter(TRIGGER)
+    const sqlite = new Database(backupFile)
+    sqlite.unsafeMode()
+    sqlite.pragma('writable_schema = ON')
+    const { changes } = sqlite.prepare("update sqlite_master set type = ? where name = 'espiao'").run(type)
+    sqlite.close()
+    expect(changes).toBe(1)
+  }
+
+  it('explica que o backup tem comandos estranhos, antes de ensaiar a migração', async () => {
+    fs.rmSync(backupFile)
+    createDatabase(backupFile, ['Antigo'], olderMigrationsDir(folder))
+    // se a migração rodasse antes, este gatilho trocaria a mensagem por outra
+    alter(`create trigger espiao before insert on __drizzle_migrations begin select raise(abort, 'rodou'); end`)
+
+    await expect(check()).rejects.toThrow(
+      'O backup tem comandos que não são do Bella Design Hub e não pode ser restaurado.',
+    )
+  })
+
   it('só conferir um backup válido, para depois cancelar, não muda nada', async () => {
     const before = snapshot(folder)
 
@@ -330,6 +354,20 @@ describe('restauração', () => {
     [
       'é de uma versão mais nova',
       () => alter("insert into __drizzle_migrations (hash, created_at) values ('futura', 9999999999999)"),
+    ],
+    ['tem um gatilho', () => alter(TRIGGER)],
+    ['tem um gatilho com o tipo em maiúsculas', () => disguiseTrigger('TRIGGER')],
+    ['tem um gatilho sem tipo', () => disguiseTrigger(null)],
+    ['tem um gatilho disfarçado de tabela', () => disguiseTrigger('table')],
+    ['tem um gatilho disfarçado de índice', () => disguiseTrigger('index')],
+    ['tem uma view', () => alter('create view resumo as select name from customers')],
+    [
+      'é de uma versão antiga e tem um gatilho',
+      () => {
+        fs.rmSync(backupFile)
+        createDatabase(backupFile, ['Antigo'], olderMigrationsDir(folder))
+        alter(TRIGGER)
+      },
     ],
   ])('recusa o arquivo que %s, com mensagem em português e sem mudar nada', async (_, spoil) => {
     spoil()

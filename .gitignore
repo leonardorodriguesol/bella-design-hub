@@ -48,3 +48,14 @@ desktop/release/
 # Importação do sistema antigo: dados de clientes
 dados*.json
 importado*.db
+
+# Bancos, backups e planilhas: dados de clientes
+*.db
+*.db-*
+*.sqlite*
+*.csv
+
+# Certificados e chaves
+*.pfx
+*.pem
+*.key
