@@ -43,7 +43,7 @@ O programa abre o servidor em uma porta livre de `127.0.0.1`, e a janela fala co
   - `/backup` exportar e restaurar
   - `/help` manual
 - **Menu e títulos**: `frontend/src/components/layout/navigation.ts`. O nome no menu é o título da tela; o resumo ao lado vem da página, por `usePageSummary`.
-- **Atalhos no endereço**: `?new=1` abre o formulário da tela. São lidos por `useAddressShortcut`, que os tira do endereço.
+- **Atalhos no endereço**: `?new=1` abre o formulário da tela; `/service-orders?order=<id>`, o da OS com o pedido escolhido; `/orders?status=Overdue`, a aba. Os dois primeiros são lidos por `useAddressShortcut`, que os tira do endereço.
 - **Componentes comuns**: `frontend/src/components/ui/`.
 - **UX da operação**:
   - Modais de criação/edição.

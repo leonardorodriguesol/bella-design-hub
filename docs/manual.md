@@ -5,6 +5,7 @@ O Bella Design Hub organiza o dia a dia da marcenaria: clientes, pedidos, ordens
 - [Instalar e abrir](#instalar-e-abrir)
 - [Trazer os dados do sistema antigo](#trazer-os-dados-do-sistema-antigo)
 - [Primeiros passos](#primeiros-passos)
+- [Início](#início)
 - [Clientes](#clientes)
 - [Pedidos](#pedidos)
 - [Ordens de serviço](#ordens-de-serviço)
@@ -89,6 +90,18 @@ A ordem que funciona melhor para começar é esta:
 Os campos com asterisco (*) são obrigatórios. Passe o mouse sobre os botões da coluna **Ações** para ver o nome de cada um.
 
 Este manual fica em **Ajuda**, no canto de baixo do menu, ou na tecla F1. Para aumentar ou diminuir as letras, use Ctrl e + ou Ctrl e -.
+
+## Início
+
+É a primeira tela do programa, com o trabalho do dia.
+
+- **Atalhos:** abrem um pedido novo, uma despesa nova ou a impressão do plano de hoje. O de imprimir só aparece quando há algo planejado.
+- **Contagens:** mostram quantos pedidos estão pendentes, em produção, enviados e atrasados. Clique em uma para ver a lista.
+- **Próximas entregas:** os cinco pedidos em aberto com a data de entrega mais próxima. Os atrasados vêm primeiro. Pedido sem data de entrega não aparece aqui.
+- **Ordem de serviço:** mostra **Pronta** ou **Gerar agora**, que já abre a OS com o pedido escolhido.
+- **Hoje na oficina:** os produtos do plano de hoje e quantas peças separar.
+
+Enquanto não houver nenhum pedido, a tela mostra **Comece por aqui**, com os três primeiros passos.
 
 ## Clientes
 

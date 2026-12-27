@@ -44,3 +44,12 @@ export const countInTab = (orders: Pick<Order, 'status' | 'deliveryDate'>[], tab
 /** Ordem de serviço cancelada não conta como gerada. */
 export const hasServiceOrder = (serviceOrders: Pick<ServiceOrder, 'orderId' | 'status'>[], orderId: string) =>
   serviceOrders.some((serviceOrder) => serviceOrder.orderId === orderId && serviceOrder.status !== 'Cancelled')
+
+const DELIVERIES_SHOWN = 5
+
+/** Em aberto e com data, da mais antiga para a mais nova: as atrasadas ficam no topo. */
+export const getUpcomingDeliveries = (orders: Order[]) =>
+  orders
+    .filter((order) => isOpenOrder(order) && order.deliveryDate)
+    .sort((a, b) => a.deliveryDate!.slice(0, 10).localeCompare(b.deliveryDate!.slice(0, 10)) || a.code.localeCompare(b.code))
+    .slice(0, DELIVERIES_SHOWN)

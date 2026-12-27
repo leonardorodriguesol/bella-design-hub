@@ -4,6 +4,7 @@ import { CustomerForm } from '../../components/customers/CustomerForm'
 import { Button } from '../../components/ui/Button'
 import { IconActionButton } from '../../components/ui/IconActionButton'
 import { PlusIcon } from '../../components/ui/icons'
+import { useAddressShortcut } from '../../hooks/useAddressShortcut'
 import { useCustomerMutations } from '../../hooks/useCustomerMutations'
 import { useCustomers } from '../../hooks/useCustomers'
 import { usePageSummary } from '../../hooks/usePageSummary'
@@ -13,10 +14,11 @@ import type { Customer } from '../../types/customer'
 import type { CreateCustomerInput } from '../../types/customer'
 
 export const Customers = () => {
+  const openNew = useAddressShortcut('new') === '1'
   const { data, isLoading, error } = useCustomers()
   const { create, update, remove } = useCustomerMutations()
   const [editingCustomer, setEditingCustomer] = useState<Customer | null>(null)
-  const [isCreateOpen, setIsCreateOpen] = useState(false)
+  const [isCreateOpen, setIsCreateOpen] = useState(openNew)
   const [feedback, setFeedback] = useState<string | null>(null)
   const [feedbackType, setFeedbackType] = useState<'success' | 'error'>('success')
   const [nameFilter, setNameFilter] = useState('')

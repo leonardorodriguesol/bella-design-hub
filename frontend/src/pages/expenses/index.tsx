@@ -4,6 +4,7 @@ import { ExpenseForm, type ExpenseFormValues } from '../../components/expenses/E
 import { Button } from '../../components/ui/Button'
 import { IconActionButton } from '../../components/ui/IconActionButton'
 import { PlusIcon } from '../../components/ui/icons'
+import { useAddressShortcut } from '../../hooks/useAddressShortcut'
 import { useExpenses } from '../../hooks/useExpenses'
 import { useExpenseMutations } from '../../hooks/useExpenseMutations'
 import { usePageSummary } from '../../hooks/usePageSummary'
@@ -20,6 +21,7 @@ const categoryOptions: { label: string; value: ExpenseCategory }[] = [
 ]
 
 export const Expenses = () => {
+  const openNew = useAddressShortcut('new') === '1'
   const [selectedMonth, setSelectedMonth] = useState(() => todayLocal().slice(0, 7))
   const [selectedCategory, setSelectedCategory] = useState<ExpenseCategory | ''>('')
   const filters = useMemo(() => {
@@ -33,7 +35,7 @@ export const Expenses = () => {
   }, [selectedCategory, selectedMonth])
   const { data, isLoading, error } = useExpenses(filters)
   const { create, update, remove } = useExpenseMutations()
-  const [isCreateOpen, setIsCreateOpen] = useState(false)
+  const [isCreateOpen, setIsCreateOpen] = useState(openNew)
   const [editingExpense, setEditingExpense] = useState<Expense | null>(null)
   const [feedback, setFeedback] = useState<string | null>(null)
   const [feedbackType, setFeedbackType] = useState<'success' | 'error'>('success')
