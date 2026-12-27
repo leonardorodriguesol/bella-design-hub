@@ -3,7 +3,7 @@ import { setTimeout as sleep } from 'node:timers/promises'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { expenses } from '../../db/schema.ts'
-import { byDifference, createTestClient, differs, external } from '../../test/client.ts'
+import { createTestClient } from '../../test/client.ts'
 
 const api = createTestClient()
 afterAll(() => api.close())
@@ -43,8 +43,6 @@ async function list(query: string, own: Expense[]) {
 
 async function expectFieldError(response: Response, field: string) {
   expect(response.status).toBe(400)
-  // o corpo do 404 e do 400 é diferença listada: contra o .NET, vale só o status
-  if (external) return
   const body = (await response.json()) as { title: string; status: number; errors: Record<string, string[]> }
   expect(body).toMatchObject({ title: 'Dados inválidos.', status: 400 })
   expect(Object.keys(body.errors)).toEqual([field])
@@ -71,10 +69,10 @@ describe('cadastro de despesas', () => {
     expect(await json(await api.get(`${URL}/${created.id}`))).toMatchObject({ amount: 1234.56 })
   })
 
-  it.skipIf(external)('guarda o valor em centavos', async () => {
+  it('guarda o valor em centavos', async () => {
     const { id } = await create({ amount: 1234.56 })
 
-    const [row] = api.db!.select().from(expenses).where(eq(expenses.id, id)).all()
+    const [row] = api.db.select().from(expenses).where(eq(expenses.id, id)).all()
     expect(row?.amountCents).toBe(123456)
   })
 
@@ -82,7 +80,7 @@ describe('cadastro de despesas', () => {
     expect((await create({ category })).category).toBe(category)
   })
 
-  it.skipIf(differs('formato das datas')).each(['2026-02-01T00:00:00.000Z', '2026-02-01'])('devolve a data %s como 2026-02-01', async (expenseDate) => {
+  it.each(['2026-02-01T00:00:00.000Z', '2026-02-01'])('devolve a data %s como 2026-02-01', async (expenseDate) => {
     const created = await create({ expenseDate })
 
     expect(created.expenseDate).toBe('2026-02-01')
@@ -143,31 +141,16 @@ describe('validação da despesa', () => {
     ['observação acima de 500', 'notes', { notes: 'n'.repeat(501) }],
   ]
 
-  /** Casos em que o status do .NET é outro, com o motivo. Os demais são comparados com ele. */
-  const reasons: Parameters<typeof byDifference>[1] = {
-    'valor zero': 'despesa zero ou negativa',
-    'valor negativo': 'despesa zero ou negativa',
-    'valor com 3 casas': 'dinheiro com 3 casas',
-    'categoria fora da lista': 'enum fora da lista',
-    'valor ausente': 'campo ausente ou número em texto',
-    'valor em texto': 'campo ausente ou número em texto',
-    'categoria ausente': 'campo ausente ou número em texto',
-    'data ausente': 'campo ausente ou número em texto',
-    'valor acima do limite': 'valor acima do limite',
-  }
+  it.each(invalid)('recusa %s no POST', async (_case, field, change) => {
+    await expectFieldError(await api.post(URL, { ...valid, ...change }), field)
+  })
 
-  for (const [reason, cases] of byDifference(invalid, reasons)) {
-    it.skipIf(differs(reason)).each(cases)('recusa %s no POST', async (_case, field, change) => {
-      await expectFieldError(await api.post(URL, { ...valid, ...change }), field)
-    })
+  it.each(invalid)('recusa %s no PUT e não altera a despesa', async (_case, field, change) => {
+    const created = await create()
 
-    it.skipIf(differs(reason)).each(cases)('recusa %s no PUT e não altera a despesa', async (_case, field, change) => {
-      const created = await create()
-
-      await expectFieldError(await api.put(`${URL}/${created.id}`, { ...valid, ...change }), field)
-      expect(await json(await api.get(`${URL}/${created.id}`))).toEqual(created)
-    })
-  }
+    await expectFieldError(await api.put(`${URL}/${created.id}`, { ...valid, ...change }), field)
+    expect(await json(await api.get(`${URL}/${created.id}`))).toEqual(created)
+  })
 })
 
 describe('despesa que não existe', () => {
@@ -179,7 +162,7 @@ describe('despesa que não existe', () => {
 
     for (const response of responses) {
       expect(response.status).toBe(404)
-      if (!external) expect(await json(response)).toEqual(NOT_FOUND)
+      expect(await json(response)).toEqual(NOT_FOUND)
     }
   })
 })
@@ -203,7 +186,7 @@ describe('filtros e ordem', () => {
     expect(await list('', all)).toEqual(ids(march, endOfFebruary, firstOfFebruary, january))
   })
 
-  it.skipIf(differs('despesas da mesma data sem ordem'))('no empate de data, lista a criada por último primeiro', async () => {
+  it('no empate de data, lista a criada por último primeiro', async () => {
     const older = await create({ expenseDate: '2025-06-15' })
     await sleep(10)
     const newer = await create({ expenseDate: '2025-06-15' })

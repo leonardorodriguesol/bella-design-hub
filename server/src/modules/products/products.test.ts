@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { eq, sql } from 'drizzle-orm'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { customers, orderItems, orders, products } from '../../db/schema.ts'
-import { byDifference, createTestClient, differs, external } from '../../test/client.ts'
+import { createTestClient } from '../../test/client.ts'
 
 const api = createTestClient()
 afterAll(() => api.close())
@@ -55,8 +55,6 @@ async function create(body: object = full) {
 
 async function expectFieldError(response: Response, field: string) {
   expect(response.status).toBe(400)
-  // o corpo do 404 e do 400 é diferença listada: contra o .NET, vale só o status
-  if (external) return
   const body = (await response.json()) as { title: string; status: number; errors: Record<string, string[]> }
   expect(body).toMatchObject({ title: 'Dados inválidos.', status: 400 })
   expect(Object.keys(body.errors)).toEqual([field])
@@ -87,14 +85,14 @@ describe('cadastro de produtos', () => {
     expect(Object.keys(created.parts[0]!).sort()).toEqual(['id', 'name', 'productId', 'quantity'])
   })
 
-  it.skipIf(external)('guarda o preço em centavos', async () => {
+  it('guarda o preço em centavos', async () => {
     const { id } = await create()
 
-    const [row] = api.db!.select().from(products).where(eq(products.id, id)).all()
+    const [row] = api.db.select().from(products).where(eq(products.id, id)).all()
     expect(row?.defaultSalePriceCents).toBe(123456)
   })
 
-  it.skipIf(differs('ordenação alfabética'))('lista na ordem alfabética do português', async () => {
+  it('lista na ordem alfabética do português', async () => {
     const ids: string[] = []
     for (const name of ['Carla', 'bruno', 'Álvaro']) ids.push((await create({ ...minimal, name })).id)
 
@@ -180,25 +178,16 @@ describe('validação do produto', () => {
     ['quantidade acima do limite', 'parts.0.quantity', withPart({ quantity: 2147483648 })],
   ]
 
-  /** Casos em que o status do .NET é outro, com o motivo. Os demais são comparados com ele. */
-  const reasons: Parameters<typeof byDifference>[1] = {
-    'preço com 3 casas': 'dinheiro com 3 casas',
-    'preço ausente': 'campo ausente ou número em texto',
-    'preço em texto': 'campo ausente ou número em texto',
-  }
+  it.each(invalid)('recusa %s no POST', async (_case, field, change) => {
+    await expectFieldError(await api.post(URL, { ...full, ...change }), field)
+  })
 
-  for (const [reason, cases] of byDifference(invalid, reasons)) {
-    it.skipIf(differs(reason)).each(cases)('recusa %s no POST', async (_case, field, change) => {
-      await expectFieldError(await api.post(URL, { ...full, ...change }), field)
-    })
+  it.each(invalid)('recusa %s no PUT e não altera o produto', async (_case, field, change) => {
+    const created = await create()
 
-    it.skipIf(differs(reason)).each(cases)('recusa %s no PUT e não altera o produto', async (_case, field, change) => {
-      const created = await create()
-
-      await expectFieldError(await api.put(`${URL}/${created.id}`, { ...full, ...change }), field)
-      expect(await find(created.id)).toEqual(created)
-    })
-  }
+    await expectFieldError(await api.put(`${URL}/${created.id}`, { ...full, ...change }), field)
+    expect(await find(created.id)).toEqual(created)
+  })
 
   it.each([
     ['ausentes', undefined],
@@ -207,7 +196,6 @@ describe('validação do produto', () => {
     const response = await api.post(URL, { ...full, parts })
 
     expect(response.status).toBe(400)
-    if (external) return
     const body = (await response.json()) as { errors: Record<string, string[]> }
     expect(body.errors.parts?.[0]).toMatch(/^Produto deve ter ao menos uma peça\.?$/)
   })
@@ -222,15 +210,15 @@ describe('produto que não existe', () => {
 
     for (const response of responses) {
       expect(response.status).toBe(404)
-      if (!external) expect(await json(response)).toEqual(NOT_FOUND)
+      expect(await json(response)).toEqual(NOT_FOUND)
     }
   })
 })
 
-describe.skipIf(external)('gravação do produto', () => {
+describe('gravação do produto', () => {
   it('mantém o produto e as peças antigas quando o PUT falha no meio', async () => {
     const created = await create()
-    api.db!.run(
+    api.db.run(
       sql.raw(`create trigger fail_part before insert on product_parts
         when new.name = 'Falha' begin select raise(abort, 'falha provocada'); end`),
     )
@@ -246,14 +234,14 @@ describe.skipIf(external)('gravação do produto', () => {
     })
 
     log.mockRestore()
-    api.db!.run(sql.raw('drop trigger fail_part'))
+    api.db.run(sql.raw('drop trigger fail_part'))
     expect(response.status).toBe(500)
     expect(await find(created.id)).toEqual(created)
   })
 })
 
 describe('exclusão de produto com vínculo', () => {
-  it.skipIf(differs('409 em vez de 500'))('recusa com 409 o produto com produção planejada', async () => {
+  it('recusa com 409 o produto com produção planejada', async () => {
     const created = await create()
     const planned = await api.post('/api/productionSchedules', {
       productId: created.id,
@@ -269,13 +257,13 @@ describe('exclusão de produto com vínculo', () => {
     expect(await find(created.id)).toEqual(created)
   })
 
-  it.skipIf(external)('exclui o produto que só está em pedido e mantém o item sem produto', async () => {
+  it('exclui o produto que só está em pedido e mantém o item sem produto', async () => {
     const { id: productId } = await create()
     const [customerId, orderId, itemId] = [randomUUID(), randomUUID(), randomUUID()]
     const createdAt = '2026-02-01T12:00:00.000Z'
-    api.db!.insert(customers).values({ id: customerId, name: 'Cliente', createdAt }).run()
-    api.db!.insert(orders).values({ id: orderId, code: 'PED-1', customerId, status: 0, totalAmountCents: 100, createdAt }).run()
-    api.db!
+    api.db.insert(customers).values({ id: customerId, name: 'Cliente', createdAt }).run()
+    api.db.insert(orders).values({ id: orderId, code: 'PED-1', customerId, status: 0, totalAmountCents: 100, createdAt }).run()
+    api.db
       .insert(orderItems)
       .values({ id: itemId, orderId, productId, description: 'Armário', quantity: 1, unitPriceCents: 100 })
       .run()
@@ -283,7 +271,7 @@ describe('exclusão de produto com vínculo', () => {
     const response = await api.delete(`${URL}/${productId}`)
 
     expect(response.status).toBe(204)
-    const [item] = api.db!.select().from(orderItems).where(eq(orderItems.id, itemId)).all()
+    const [item] = api.db.select().from(orderItems).where(eq(orderItems.id, itemId)).all()
     expect(item).toMatchObject({ orderId, productId: null, description: 'Armário' })
   })
 })

@@ -104,10 +104,13 @@ describe('startServer', () => {
   async function createFilledDatabase() {
     await (await start()).close()
     const { sqlite, db } = openDatabase(databaseFile)
-    for (let index = 0; index < 200; index++) {
-      const name = `Cliente ${index} ${'x'.repeat(100)}`
-      db.insert(customers).values({ id: crypto.randomUUID(), name, createdAt: new Date().toISOString() }).run()
-    }
+    const rows = Array.from({ length: 200 }, (_, index) => ({
+      id: crypto.randomUUID(),
+      name: `Cliente ${index} ${'x'.repeat(100)}`,
+      createdAt: new Date().toISOString(),
+    }))
+    // uma gravação só: 200 separadas esperam o disco 200 vezes
+    db.insert(customers).values(rows).run()
     sqlite.close()
   }
 

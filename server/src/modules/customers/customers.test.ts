@@ -3,7 +3,7 @@ import { eq } from 'drizzle-orm'
 import { afterAll, describe, expect, it } from 'vitest'
 import type { CustomerResponse } from '../../../../shared/src/customer.ts'
 import { customers, orders, serviceOrders } from '../../db/schema.ts'
-import { createTestClient, differs, external } from '../../test/client.ts'
+import { createTestClient } from '../../test/client.ts'
 
 const api = createTestClient()
 afterAll(() => api.close())
@@ -25,8 +25,6 @@ async function create(body: object = full) {
 
 async function expectFieldError(response: Response, field: string) {
   expect(response.status).toBe(400)
-  // o corpo do 404 e do 400 é diferença listada: contra o .NET, vale só o status
-  if (external) return
   const body = (await response.json()) as { title: string; status: number; errors: Record<string, string[]> }
   expect(body).toMatchObject({ title: 'Dados inválidos.', status: 400 })
   expect(Object.keys(body.errors)).toEqual([field])
@@ -66,7 +64,7 @@ describe('cadastro de clientes', () => {
     expect(await list.json()).toContainEqual(created)
   })
 
-  it.skipIf(differs('ordenação alfabética'))('lista na ordem alfabética do português', async () => {
+  it('lista na ordem alfabética do português', async () => {
     const ids: string[] = []
     for (const name of ['Carla', 'bruno', 'Álvaro']) ids.push((await create({ name })).id)
 
@@ -145,17 +143,17 @@ describe('cliente que não existe', () => {
 
     for (const response of responses) {
       expect(response.status).toBe(404)
-      if (!external) expect(await json(response)).toEqual(NOT_FOUND)
+      expect(await json(response)).toEqual(NOT_FOUND)
     }
   })
 })
 
-describe.skipIf(external)('exclusão de cliente com vínculo', () => {
+describe('exclusão de cliente com vínculo', () => {
   const createdAt = '2026-02-01T12:00:00.000Z'
 
   function insertOrder(customerId: string) {
     const id = randomUUID()
-    api.db!.insert(orders).values({ id, code: 'PED-1', customerId, status: 0, totalAmountCents: 0, createdAt }).run()
+    api.db.insert(orders).values({ id, code: 'PED-1', customerId, status: 0, totalAmountCents: 0, createdAt }).run()
     return id
   }
 
@@ -164,7 +162,7 @@ describe.skipIf(external)('exclusão de cliente com vínculo', () => {
 
     expect(response.status).toBe(409)
     expect(await response.json()).toEqual(IN_USE)
-    expect(api.db!.select().from(customers).where(eq(customers.id, id)).all()).toHaveLength(1)
+    expect(api.db.select().from(customers).where(eq(customers.id, id)).all()).toHaveLength(1)
   }
 
   it('recusa com 409 o cliente com pedido', async () => {
@@ -177,7 +175,7 @@ describe.skipIf(external)('exclusão de cliente com vínculo', () => {
   it('recusa com 409 o cliente que só tem ordem de serviço', async () => {
     const { id } = await create()
     const orderId = insertOrder((await create()).id)
-    api.db!
+    api.db
       .insert(serviceOrders)
       .values({ id: randomUUID(), orderId, customerId: id, scheduledDate: '2026-02-01', status: 0, createdAt })
       .run()

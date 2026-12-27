@@ -2,7 +2,7 @@ import { randomUUID } from 'node:crypto'
 import { eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { productParts } from '../../db/schema.ts'
-import { createTestClient, differs, external } from '../../test/client.ts'
+import { createTestClient } from '../../test/client.ts'
 
 const api = createTestClient()
 afterAll(() => api.close())
@@ -75,8 +75,6 @@ const summary = (schedule: Schedule) =>
 
 async function expectFieldError(response: Response, field: string) {
   expect(response.status).toBe(400)
-  // o corpo do 404 e do 400 é diferença listada: contra o .NET, vale só o status
-  if (external) return
   const body = (await response.json()) as { title: string; status: number; errors: Record<string, string[]> }
   expect(body).toMatchObject({ title: 'Dados inválidos.', status: 400 })
   expect(Object.keys(body.errors)).toEqual([field])
@@ -109,7 +107,7 @@ describe('planejamento novo', () => {
     expect(summary(found)).toEqual(summary(created))
   })
 
-  it.skipIf(differs('formato das datas'))('aceita a data em ISO e devolve só o dia', async () => {
+  it('aceita a data em ISO e devolve só o dia', async () => {
     const created = await plan(await createProduct(), 1, '2026-02-10T00:00:00.000Z')
 
     expect(created.scheduledDate).toBe(DATE)
@@ -167,7 +165,7 @@ describe('soma no mesmo produto e data', () => {
     expect(summary(await find(summed.id))).toEqual(expected)
   }
 
-  it.skipIf(differs('soma na produção depois de mudar as peças')).each([
+  it.each([
     ['ganhou peça', [...twoParts, { name: 'Porta', quantity: 3 }], ['Lateral|50 cm|8', 'Porta||24', 'Prateleira||16']],
     [
       'mudou peças',
@@ -181,7 +179,7 @@ describe('soma no mesmo produto e data', () => {
 
   it.each([['perdeu peça', [twoParts[0]!], ['Lateral|50 cm|8']]])('usa o produto atual quando ele %s', usesCurrentProduct)
 
-  it.skipIf(differs('peças de mesmo nome na soma'))('calcula separadamente duas peças de mesmo nome', async () => {
+  it('calcula separadamente duas peças de mesmo nome', async () => {
     const productId = await createProduct([
       { name: 'Lateral', quantity: 1 },
       { name: 'Lateral', quantity: 2 },
@@ -208,7 +206,7 @@ describe('soma no mesmo produto e data', () => {
 describe('limite da quantidade', () => {
   const MAX = 2147483647
 
-  it.skipIf(differs('quantidade de peça acima do limite'))('aceita a peça exatamente no maior inteiro seguro', async () => {
+  it('aceita a peça exatamente no maior inteiro seguro', async () => {
     // 20394401 * 441650591 = Number.MAX_SAFE_INTEGER
     const productId = await createProduct([{ name: 'Pino', quantity: 20394401 }])
 
@@ -217,7 +215,7 @@ describe('limite da quantidade', () => {
     expect(created.parts[0]?.quantity).toBe(Number.MAX_SAFE_INTEGER)
   })
 
-  it.skipIf(differs('quantidade de peça acima do limite'))('recusa o planejamento novo acima do limite e não grava nada', async () => {
+  it('recusa o planejamento novo acima do limite e não grava nada', async () => {
     const productId = await createProduct([{ name: 'Pino', quantity: MAX }])
 
     const response = await api.post(URL, { productId, scheduledDate: DATE, quantity: MAX })
@@ -227,7 +225,7 @@ describe('limite da quantidade', () => {
     expect(await list('', [productId])).toEqual([])
   })
 
-  it.skipIf(differs('quantidade de peça acima do limite'))('recusa a soma acima do limite e não altera o registro', async () => {
+  it('recusa a soma acima do limite e não altera o registro', async () => {
     const productId = await createProduct([
       { name: 'Base', quantity: 1 },
       { name: 'Pino', quantity: MAX },
@@ -268,17 +266,17 @@ describe('validação do planejamento', () => {
     const response = await api.post(URL, { productId: randomUUID(), scheduledDate: DATE, quantity: 1 })
 
     expect(response.status).toBe(400)
-    if (!external) expect(await json(response)).toEqual({ message: 'Produto não encontrado.' })
+    expect(await json(response)).toEqual({ message: 'Produto não encontrado.' })
   })
 
-  it.skipIf(external)('recusa produto sem peças', async () => {
+  it('recusa produto sem peças', async () => {
     const id = await createProduct()
-    api.db!.delete(productParts).where(eq(productParts.productId, id)).run()
+    api.db.delete(productParts).where(eq(productParts.productId, id)).run()
 
     const response = await api.post(URL, { productId: id, scheduledDate: DATE, quantity: 1 })
 
     expect(response.status).toBe(400)
-    if (!external) expect(await json(response)).toEqual({ message: 'Produto não possui peças cadastradas.' })
+    expect(await json(response)).toEqual({ message: 'Produto não possui peças cadastradas.' })
     expect(await list('', [id])).toEqual([])
   })
 
@@ -296,7 +294,7 @@ describe('validação do planejamento', () => {
     expect(await list('', [productId])).toEqual([])
   })
 
-  it.skipIf(differs('scheduledDate obrigatória'))('recusa planejamento sem data', async () => {
+  it('recusa planejamento sem data', async () => {
     await expectFieldError(await api.post(URL, { productId, quantity: 1 }), 'scheduledDate')
     expect(await list('', [productId])).toEqual([])
   })
@@ -332,9 +330,11 @@ describe('status da produção', () => {
     expect((await find(id)).status).toBe(0)
   }
 
-  it.skipIf(differs('enum fora da lista')).each([['fora da lista', 9]])('recusa status %s', refuseStatus)
-  it.each([['em texto', 'Completed']])('recusa status %s', refuseStatus)
-  it.skipIf(differs('campo ausente ou número em texto')).each([['ausente', undefined]])('recusa status %s', refuseStatus)
+  it.each([
+    ['fora da lista', 9],
+    ['em texto', 'Completed'],
+    ['ausente', undefined],
+  ])('recusa status %s', refuseStatus)
 })
 
 describe('exclusão e registro inexistente', () => {
@@ -363,7 +363,7 @@ describe('exclusão e registro inexistente', () => {
     for (const response of responses) {
       expect(response.status).toBe(404)
       // o nome do recurso na mensagem não está definido no plano
-      if (!external) expect(await json(response)).toEqual({ message: expect.stringMatching(/ não encontrad[oa]\.$/) })
+      expect(await json(response)).toEqual({ message: expect.stringMatching(/ não encontrad[oa]\.$/) })
     }
   })
 })
@@ -415,13 +415,13 @@ describe('filtros e ordem', () => {
     await expectFieldError(await api.get(`${URL}?${field}=${value}`), field)
   })
 
-  it.skipIf(differs('filtro de data fora do formato'))('recusa o filtro startDate em outro formato', async () => {
+  it('recusa o filtro startDate em outro formato', async () => {
     await expectFieldError(await api.get(`${URL}?startDate=01/03/2025`), 'startDate')
   })
 })
 
 describe('decisões do contrato da produção', () => {
-  it.skipIf(differs('product da produção com parts'))('devolve o produto completo, com peças, em GET, POST e PATCH', async () => {
+  it('devolve o produto completo, com peças, em GET, POST e PATCH', async () => {
     const productId = await createProduct()
     const product = await json(await api.get(`/api/products/${productId}`))
 
@@ -439,10 +439,10 @@ describe('decisões do contrato da produção', () => {
     const response = await api.get(`${URL}/${randomUUID()}`)
 
     expect(response.status).toBe(404)
-    if (!external) expect(await json(response)).toEqual({ message: 'Planejamento não encontrado.' })
+    expect(await json(response)).toEqual({ message: 'Planejamento não encontrado.' })
   })
 
-  it.skipIf(differs('soma de produção acima de 2147483647'))('recusa a soma em que a quantidade passa do limite, sem mudar nada', async () => {
+  it('recusa a soma em que a quantidade passa do limite, sem mudar nada', async () => {
     const productId = await createProduct([{ name: 'Pino', quantity: 1 }])
     const { id } = await plan(productId, 2147483647)
     const before = await find(id)
@@ -454,7 +454,7 @@ describe('decisões do contrato da produção', () => {
     expect(await find(id)).toEqual(before)
   })
 
-  it.skipIf(differs('ordenação alfabética'))('ordena o nome do produto na ordem alfabética do português', async () => {
+  it('ordena o nome do produto na ordem alfabética do português', async () => {
     const ids: string[] = []
     for (const name of ['Carla', 'bruno', 'Álvaro']) {
       const productId = await createProduct(twoParts, name)
