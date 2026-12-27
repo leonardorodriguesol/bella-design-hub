@@ -9,6 +9,7 @@ import { startServer } from '../../server/src/server.ts'
 import { exportWithDialog, restoreWithDialog, startDailyBackup } from './backup.ts'
 import { setShortcuts } from './menu.ts'
 import { runSmokeTest } from './smoke-test.ts'
+import { startUpdates } from './updates.ts'
 import { createWindow } from './window.ts'
 
 /** No pacote vêm de extraResources; em desenvolvimento, das pastas do projeto. */
@@ -99,9 +100,11 @@ function start() {
     const server = await startServer({ ...folders, databaseFile, backupsDir, port: 0, log })
 
     let stopDailyBackup = () => {}
+    let updates: ReturnType<typeof startUpdates> | undefined
     let closing: Promise<void> | undefined
     const close = () => {
       stopDailyBackup()
+      updates?.stop()
       return (closing ??= server.close())
     }
 
@@ -135,20 +138,43 @@ function start() {
         .finally(() => (busy = false))
     }
     // só a janela principal pode pedir
-    const onRequest = (channel: string, action: () => Promise<void>) => {
-      const run = once(action)
+    const onRequest = (channel: string, run: () => void) => {
       ipcMain.on(channel, (event) => {
         if (event.sender === mainWindow.webContents) run()
       })
     }
-    onRequest('export-backup', () => exportWithDialog(mainWindow, server.sqlite, log))
-    onRequest('restore-backup', async () => {
-      const closeForRestore = () => {
-        leaving = true
-        return close()
+    const closeToRestart = () => {
+      leaving = true
+      return close()
+    }
+    onRequest('export-backup', once(() => exportWithDialog(mainWindow, server.sqlite, log)))
+    onRequest('restore-backup', once(async () => {
+      if (await restoreWithDialog({ ...files, window: mainWindow, close: closeToRestart })) restart()
+    }))
+    const sendUpdate = () => {
+      if (!mainWindow.isDestroyed()) mainWindow.webContents.send('update', updates?.current() ?? null)
+    }
+    onRequest('watch-update', sendUpdate)
+    // fora da trava: baixar não impede de exportar nem de restaurar
+    onRequest('download-update', () => void updates?.download())
+    onRequest('install-update', once(async () => {
+      if (updates?.current()?.status !== 'ready') return
+      // o instalador troca os arquivos do programa: o banco já precisa estar fechado
+      await closeToRestart()
+      try {
+        await updates.install()
+      } catch {
+        await dialog.showMessageBox(mainWindow, {
+          type: 'error',
+          title: 'Bella Design Hub',
+          message: 'Não foi possível abrir a atualização.',
+          detail: 'O antivírus pode ter bloqueado o arquivo. O programa vai abrir de novo na versão atual, com os seus dados.\n\nSe acontecer outra vez, peça ajuda a quem cuida do sistema.',
+          buttons: ['OK'],
+        })
+        return restart()
       }
-      if (await restoreWithDialog({ ...files, window: mainWindow, close: closeForRestore })) restart()
-    })
+      app.quit()
+    }))
     setShortcuts()
 
     try {
@@ -161,6 +187,8 @@ function start() {
     if (leaving) return
     opened = true
     stopDailyBackup = startDailyBackup(server.sqlite, backupsDir, log)
+    // em desenvolvimento não há o que atualizar
+    if (app.isPackaged) updates = startUpdates(log, sendUpdate)
   }
   void open()
     .catch((error: unknown) => (error instanceof CorruptDatabaseError ? failCorrupt(error) : fail(error)))

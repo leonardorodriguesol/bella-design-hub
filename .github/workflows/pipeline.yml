@@ -182,7 +182,11 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: installer
-          path: desktop/release/Bella-Design-Hub-Setup-${{ env.VERSION }}.exe
+          # o latest.yml diz ao programa instalado qual é a versão nova; o blockmap permite baixar só o que mudou
+          path: |
+            desktop/release/Bella-Design-Hub-Setup-${{ env.VERSION }}.exe
+            desktop/release/Bella-Design-Hub-Setup-${{ env.VERSION }}.exe.blockmap
+            desktop/release/latest.yml
           if-no-files-found: error
           retention-days: 7
           overwrite: true
@@ -207,15 +211,18 @@ jobs:
           VERSION: ${{ needs.version.outputs.number }}
         run: |
           file="Bella-Design-Hub-Setup-$VERSION.exe"
+          files=("$file" "$file.blockmap")
           prerelease=()
           if [[ "$VERSION" == *-* ]]; then prerelease=(--prerelease); fi
 
           if error=$(gh api "repos/$GH_REPO/releases/tags/$TAG" --silent 2>&1); then
             # criada na tela do GitHub: título e notas ficam como estão
-            gh release upload "$TAG" "$file" --clobber
             if (( ${#prerelease[@]} )); then gh release edit "$TAG" --prerelease; fi
+            gh release upload "$TAG" "${files[@]}" --clobber
+            # por último: é ele que avisa os programas instalados
+            gh release upload "$TAG" latest.yml --clobber
           elif [[ "$error" == *"HTTP 404"* ]]; then
-            gh release create "$TAG" "$file" --verify-tag --title "$TAG" --generate-notes "${prerelease[@]}"
+            gh release create "$TAG" "${files[@]}" latest.yml --verify-tag --title "$TAG" --generate-notes "${prerelease[@]}"
           else
             echo "::error::Não foi possível consultar a Release: $error"
             exit 1

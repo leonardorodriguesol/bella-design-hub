@@ -19,6 +19,11 @@ asarUnpack:
   - node_modules/better-sqlite3/**
 # o better-sqlite3 já traz o binário pronto (Node-API); não há o que compilar
 npmRebuild: false
+# onde o programa procura versão nova; quem publica é a pipeline
+publish:
+  provider: github
+  owner: leonardorodriguesol
+  repo: bella-design-hub
 win:
   target:
     - target: nsis

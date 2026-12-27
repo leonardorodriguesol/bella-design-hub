@@ -22,9 +22,15 @@ O Bella Design Hub organiza o dia a dia da marcenaria: clientes, pedidos, ordens
 
 Depois, abra pelo ícone **Bella Design Hub** na área de trabalho ou no menu Iniciar.
 
-### Instalar uma versão nova
+### Atualizar o programa
 
-Feche o programa e abra o instalador novo. Seus cadastros continuam no lugar.
+Quando sai uma versão nova, aparece um aviso colorido no menu da esquerda, em cima de **Backup**. É preciso ter internet para ver o aviso e baixar.
+
+1. Clique em **Atualizar** e espere baixar. Você pode continuar trabalhando.
+2. Quando terminar, salve o que estiver fazendo e clique em **Reiniciar e atualizar**.
+3. O programa fecha, atualiza e abre de novo. Seus cadastros continuam no lugar.
+
+Se o aviso disser que não foi possível baixar, confira a internet e clique em **Tentar de novo**. Se não funcionar, peça o instalador novo a quem cuida do sistema, feche o programa e abra o instalador.
 
 ## Trazer os dados do sistema antigo
 

@@ -1,5 +1,7 @@
 import { Link, NavLink } from 'react-router-dom'
 
+import { UpdateNotice } from './UpdateNotice'
+
 const navItems = [
   { label: 'Financeiro', to: '/finance' },
   { label: 'Clientes', to: '/customers' },
@@ -79,7 +81,9 @@ export const Sidebar = ({ collapsed, onToggle }: SidebarProps) => {
         ))}
       </nav>
 
-      <nav aria-label="Backup e ajuda" className="mt-auto flex flex-col gap-1.5 border-t border-brand-100 pt-3">
+      <UpdateNotice collapsed={collapsed} />
+
+      <nav aria-label="Backup e ajuda" className="flex flex-col gap-1.5 border-t border-brand-100 pt-3">
         {bottomItems.map((item) => (
           <SidebarLink key={item.to} {...item} collapsed={collapsed} />
         ))}

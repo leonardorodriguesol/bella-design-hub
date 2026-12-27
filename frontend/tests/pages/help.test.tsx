@@ -1,11 +1,12 @@
 import { render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import { RootLayout } from '../../src/components/layout/RootLayout'
 import { Backup } from '../../src/pages/backup'
 import { Help } from '../../src/pages/help'
+import { fakeDesktop } from './fake-desktop'
 
 describe('Ajuda', () => {
   it('leva cada link do manual a uma seção que existe', () => {
@@ -61,15 +62,16 @@ describe('Backup', () => {
   })
 
   it('pede ao programa para exportar e restaurar', async () => {
-    window.desktop = { exportBackup: vi.fn(), restoreBackup: vi.fn() }
+    const desktop = fakeDesktop()
+    window.desktop = desktop
     render(<MemoryRouter><Backup /></MemoryRouter>)
 
     await userEvent.click(screen.getByRole('button', { name: 'Exportar backup' }))
-    expect(window.desktop.exportBackup).toHaveBeenCalledOnce()
-    expect(window.desktop.restoreBackup).not.toHaveBeenCalled()
+    expect(desktop.exportBackup).toHaveBeenCalledOnce()
+    expect(desktop.restoreBackup).not.toHaveBeenCalled()
 
     await userEvent.click(screen.getByRole('button', { name: 'Restaurar backup' }))
-    expect(window.desktop.restoreBackup).toHaveBeenCalledOnce()
+    expect(desktop.restoreBackup).toHaveBeenCalledOnce()
   })
 
   it('avisa e desabilita os botões fora do programa', () => {

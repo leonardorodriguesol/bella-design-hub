@@ -110,7 +110,7 @@ npm run install:local --prefix desktop
 
 - A instalação é só para o usuário atual do Windows e não pede administrador.
 - O instalador não tem assinatura digital, então o Windows pode mostrar um aviso do SmartScreen. Clique em **Mais informações** e em **Executar assim mesmo**.
-- Para atualizar, feche o programa e execute o instalador novo. Os dados são mantidos ao atualizar e ao desinstalar.
+- O programa instalado avisa quando há versão nova e se atualiza sozinho, com um clique. Veja [Como a atualização chega](#como-a-atualização-chega). Os dados são mantidos ao atualizar e ao desinstalar.
 
 ## Dados e backup
 
@@ -203,6 +203,15 @@ O número da tag vira a versão do programa. Não é preciso mudar `desktop/pack
 | Versão de teste, marcada como pré-lançamento | `v1.1.0-beta.1` |
 
 Uma tag enviada por `git push` também funciona: a pipeline cria a Release.
+
+### Como a atualização chega
+
+O programa instalado procura versão nova nas Releases ao abrir e a cada 4 horas (`desktop/src/updates.ts`, com o `electron-updater`). Se houver, o menu mostra **Atualizar**. Sem internet, ele só registra no log.
+
+- Quem usa uma versão normal só recebe versões normais. Quem usa uma beta recebe também as betas.
+- A Release precisa ter o `.exe`, o `.exe.blockmap` e o `latest.yml`. A pipeline envia os três: não apague nenhum.
+- **Para tirar uma versão com defeito,** publique outra com número maior. Apagar a Release só impede novas atualizações: quem já atualizou continua nela.
+- O instalador não tem assinatura digital, então o programa confia no que está nas Releases. Quem tem acesso para publicar nelas consegue enviar um programa para todos: proteja a conta do GitHub com verificação em duas etapas.
 
 ### Se a publicação falhar
 
