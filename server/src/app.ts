@@ -1,6 +1,8 @@
 import { serveStatic } from '@hono/node-server/serve-static'
 import { sql } from 'drizzle-orm'
 import { Hono } from 'hono'
+import { bodyLimit } from 'hono/body-limit'
+import { secureHeaders } from 'hono/secure-headers'
 import type { Db } from './db/client.ts'
 import { errorHandler } from './lib/errors.ts'
 import { localOnly } from './lib/local-only.ts'
@@ -22,12 +24,50 @@ interface AppOptions {
   log?: Log
 }
 
+/** 1 MB: sobra para qualquer cadastro. Sem limite, um envio gigante derruba o programa. */
+const MAX_BODY_BYTES = 1024 * 1024
+
+/** Só o próprio programa: nada de outros sites, nem a tela dentro da página de outro site. */
+const CONTENT_SECURITY_POLICY = {
+  defaultSrc: ["'self'"],
+  scriptSrc: ["'self'"],
+  // a impressão da OS e do plano de produção usa estilos dentro da página
+  styleSrc: ["'self'", "'unsafe-inline'"],
+  // o Vite embute imagens pequenas como data:
+  imgSrc: ["'self'", 'data:'],
+  connectSrc: ["'self'"],
+  objectSrc: ["'none'"],
+  baseUri: ["'none'"],
+  formAction: ["'self'"],
+  frameAncestors: ["'none'"],
+}
+
 const isApiPath = (path: string) => path === '/api' || path.startsWith('/api/')
 
 export function createApp({ db, allowedOrigins = [], webDir, log = console.error }: AppOptions) {
   const app = new Hono()
 
+  // antes das recusas, para valer também nelas
+  app.use(
+    secureHeaders({
+      contentSecurityPolicy: CONTENT_SECURITY_POLICY,
+      xFrameOptions: 'DENY',
+      // o programa usa HTTP dentro do próprio computador
+      strictTransportSecurity: false,
+    }),
+  )
+  app.use(async (c, next) => {
+    await next()
+    // dados de clientes não ficam no cache da janela
+    if (isApiPath(c.req.path)) c.header('Cache-Control', 'no-store')
+  })
   app.use(localOnly(allowedOrigins))
+  app.use(
+    bodyLimit({
+      maxSize: MAX_BODY_BYTES,
+      onError: (c) => c.json({ message: 'Os dados enviados são grandes demais.' }, 413),
+    }),
+  )
   app.onError(errorHandler(log))
 
   app.get('/health', (c) => {

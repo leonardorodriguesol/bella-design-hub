@@ -14,6 +14,8 @@ export function openDatabase(file: string) {
   const sqlite = new Database(file)
   try {
     sqlite.pragma('foreign_keys = ON')
+    // sem isto, o cliente excluído continua legível dentro do arquivo
+    sqlite.pragma('secure_delete = ON')
   } catch (error) {
     sqlite.close()
     throw asCorruptDatabase(error)
