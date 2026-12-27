@@ -1,10 +1,14 @@
 import { useMemo, useRef, useState } from 'react'
 
 import { CustomerForm } from '../../components/customers/CustomerForm'
+import { Button } from '../../components/ui/Button'
 import { IconActionButton } from '../../components/ui/IconActionButton'
+import { PlusIcon } from '../../components/ui/icons'
 import { useCustomerMutations } from '../../hooks/useCustomerMutations'
 import { useCustomers } from '../../hooks/useCustomers'
+import { usePageSummary } from '../../hooks/usePageSummary'
 import { getHttpErrorMessage } from '../../lib/httpClient'
+import { countLabel } from '../../lib/text'
 import type { Customer } from '../../types/customer'
 import type { CreateCustomerInput } from '../../types/customer'
 
@@ -17,7 +21,7 @@ export const Customers = () => {
   const [feedbackType, setFeedbackType] = useState<'success' | 'error'>('success')
   const [nameFilter, setNameFilter] = useState('')
   const [formError, setFormError] = useState<string | null>(null)
-  const totalCustomers = data?.length ?? 0
+  usePageSummary(data && !error ? countLabel(data.length, 'cliente', 'clientes') : null)
 
   const filteredCustomers = useMemo(() => {
     if (!data) return []
@@ -101,43 +105,22 @@ export const Customers = () => {
 
   return (
     <section className="mx-auto max-w-6xl space-y-6">
-      <header className="rounded-3xl border border-brand-100 bg-white/95 p-6 text-brand-700 shadow-sm">
-        <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-          <div className="space-y-2">
-            <p className="text-sm uppercase tracking-[0.3em] text-brand-400">Clientes</p>
-            <h2 className="text-3xl font-semibold text-brand-800">Base de clientes</h2>
-            <p className="text-sm text-brand-500">
-              Cadastro centralizado para pedidos e ordens de serviço.
-            </p>
-            <p className="text-xs text-brand-400">
-              {isLoading
-                ? 'Carregando registros...'
-                : `${totalCustomers.toLocaleString('pt-BR')} cliente(s) cadastrados`}
-            </p>
-          </div>
-
-          <div className="flex w-full max-w-md flex-col gap-3">
-            <label className="flex flex-col text-sm text-brand-500">
-              <span className="mb-1 font-medium text-brand-700">Filtrar por nome</span>
-              <input
-                type="text"
-                className="rounded-xl border border-brand-100 bg-white px-4 py-2.5 text-brand-700 placeholder:text-brand-300 focus:border-brand-500 focus:outline-none"
-                placeholder="Digite parte do nome"
-                value={nameFilter}
-                onChange={(event) => setNameFilter(event.target.value)}
-              />
-            </label>
-            <button
-              type="button"
-              className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-400"
-              onClick={() => setIsCreateOpen(true)}
-            >
-              <span aria-hidden>＋</span>
-              Adicionar cliente
-            </button>
-          </div>
-        </div>
-      </header>
+      <div className="flex items-end justify-between gap-4">
+        <label className="w-full max-w-xs text-sm font-medium text-brand-700">
+          <span className="mb-1 block">Filtrar por nome</span>
+          <input
+            type="text"
+            className="w-full rounded-xl border border-brand-200 bg-white px-4 py-2.5 text-brand-900 placeholder:text-brand-800/70 focus:border-brand-600 focus:outline-none"
+            placeholder="Digite parte do nome"
+            value={nameFilter}
+            onChange={(event) => setNameFilter(event.target.value)}
+          />
+        </label>
+        <Button onClick={() => setIsCreateOpen(true)}>
+          <PlusIcon />
+          Adicionar cliente
+        </Button>
+      </div>
 
       {feedback && (
         <div
@@ -154,7 +137,7 @@ export const Customers = () => {
       <div className="rounded-2xl border border-brand-100 bg-white/95 shadow-sm">
         <table className="w-full min-w-[600px] border-collapse text-left text-sm text-brand-700">
           <thead>
-            <tr className="border-b border-brand-100 text-xs uppercase tracking-wide text-brand-400">
+            <tr className="border-b border-brand-100 text-xs uppercase tracking-wide text-brand-700">
               <th className="px-6 py-4">Nome</th>
               <th className="px-6 py-4">Email</th>
               <th className="px-6 py-4">Telefone</th>
@@ -165,7 +148,7 @@ export const Customers = () => {
           <tbody>
             {isLoading && (
               <tr>
-                <td className="px-6 py-6 text-brand-500" colSpan={4}>
+                <td className="px-6 py-6 text-brand-800" colSpan={4}>
                   Carregando clientes...
                 </td>
               </tr>
@@ -173,7 +156,7 @@ export const Customers = () => {
 
             {error && (
               <tr>
-                <td className="px-6 py-6 text-brand-600" colSpan={4}>
+                <td className="px-6 py-6 text-brand-800" colSpan={4}>
                   Não foi possível carregar os clientes. Verifique se a API está rodando.
                 </td>
               </tr>
@@ -181,7 +164,7 @@ export const Customers = () => {
 
             {!isLoading && !error && data && data.length === 0 && (
               <tr>
-                <td className="px-6 py-6 text-brand-500" colSpan={4}>
+                <td className="px-6 py-6 text-brand-800" colSpan={4}>
                   Nenhum cliente encontrado.
                 </td>
               </tr>
@@ -189,7 +172,7 @@ export const Customers = () => {
 
             {!isLoading && !error && filteredCustomers.length === 0 && data && data.length > 0 && (
               <tr>
-                <td className="px-6 py-6 text-brand-500" colSpan={4}>
+                <td className="px-6 py-6 text-brand-800" colSpan={4}>
                   Nenhum cliente encontrado para "{nameFilter}".
                 </td>
               </tr>
@@ -199,9 +182,9 @@ export const Customers = () => {
               filteredCustomers.map((customer) => (
                 <tr key={customer.id} className="border-t border-brand-100">
                   <td className="px-6 py-4 text-sm font-medium text-brand-800 whitespace-nowrap">{customer.name}</td>
-                  <td className="px-6 py-4 text-brand-600">{customer.email ?? '—'}</td>
-                  <td className="px-6 py-4 text-brand-600 whitespace-nowrap">{customer.phone ?? '—'}</td>
-                  <td className="px-6 py-4 text-brand-600">{customer.address ?? '—'}</td>
+                  <td className="px-6 py-4 text-brand-800">{customer.email ?? '—'}</td>
+                  <td className="px-6 py-4 text-brand-800 whitespace-nowrap">{customer.phone ?? '—'}</td>
+                  <td className="px-6 py-4 text-brand-800">{customer.address ?? '—'}</td>
                   <td className="px-6 py-4 text-right text-sm">
                     <div className="flex justify-end gap-2">
                       <IconActionButton label="Editar" onClick={() => setEditingCustomer(customer)}>
@@ -248,12 +231,12 @@ export const Customers = () => {
           <div className="max-h-[calc(100%-2rem)] w-full max-w-xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <p className="text-xs uppercase tracking-[0.4em] text-brand-400">Editar</p>
+                <p className="text-xs uppercase tracking-[0.4em] text-brand-700">Editar</p>
                 <h3 className="text-xl font-semibold text-brand-700">{editingCustomer.name}</h3>
               </div>
               <button
                 type="button"
-                className="text-sm font-semibold text-brand-500 hover:text-brand-700"
+                className="text-sm font-semibold text-brand-800 hover:text-brand-700"
                 onClick={closeEditModal}
               >
                 Fechar
@@ -280,12 +263,12 @@ export const Customers = () => {
           <div className="max-h-[calc(100%-2rem)] w-full max-w-xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <p className="text-xs uppercase tracking-[0.4em] text-brand-400">Novo</p>
+                <p className="text-xs uppercase tracking-[0.4em] text-brand-700">Novo</p>
                 <h3 className="text-xl font-semibold text-brand-700">Adicionar cliente</h3>
               </div>
               <button
                 type="button"
-                className="text-sm font-semibold text-brand-500 hover:text-brand-700"
+                className="text-sm font-semibold text-brand-800 hover:text-brand-700"
                 onClick={closeCreateModal}
               >
                 Fechar

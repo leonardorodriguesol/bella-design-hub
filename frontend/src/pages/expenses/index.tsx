@@ -1,9 +1,12 @@
 import { useMemo, useRef, useState } from 'react'
 
 import { ExpenseForm, type ExpenseFormValues } from '../../components/expenses/ExpenseForm'
+import { Button } from '../../components/ui/Button'
 import { IconActionButton } from '../../components/ui/IconActionButton'
+import { PlusIcon } from '../../components/ui/icons'
 import { useExpenses } from '../../hooks/useExpenses'
 import { useExpenseMutations } from '../../hooks/useExpenseMutations'
+import { usePageSummary } from '../../hooks/usePageSummary'
 import { formatCalendarDate, getMonthRange, todayLocal } from '../../lib/dates'
 import { getHttpErrorMessage } from '../../lib/httpClient'
 import type { Expense, ExpenseCategory } from '../../types/expense'
@@ -44,6 +47,12 @@ export const Expenses = () => {
     month: 'long',
     year: 'numeric',
   })
+
+  usePageSummary(
+    data && !error
+      ? `${totalAmount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })} em ${selectedMonthLabel}`
+      : null,
+  )
 
   const feedbackTimer = useRef<number>(undefined)
 
@@ -123,28 +132,12 @@ export const Expenses = () => {
 
   return (
     <section className="mx-auto max-w-6xl space-y-6">
-      <header className="rounded-3xl border border-brand-100 bg-white/95 p-6 text-brand-700 shadow-sm">
-        <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-          <div className="space-y-2">
-            <p className="text-sm uppercase tracking-[0.3em] text-brand-400">Despesas</p>
-            <h2 className="text-3xl font-semibold text-brand-800">Controle de custos</h2>
-            <p className="text-sm text-brand-500">Registros de materiais, logística e despesas operacionais por mês.</p>
-            <p className="text-xs text-brand-400">
-              {selectedMonthLabel ? `Período selecionado: ${selectedMonthLabel}. ` : ''}
-              Total filtrado: {totalAmount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-400"
-            onClick={() => setIsCreateOpen(true)}
-          >
-            <span aria-hidden>＋</span>
-            Nova despesa
-          </button>
-        </div>
-      </header>
+      <div className="flex justify-end">
+        <Button onClick={() => setIsCreateOpen(true)}>
+          <PlusIcon />
+          Nova despesa
+        </Button>
+      </div>
 
       {feedback && (
         <div
@@ -158,7 +151,7 @@ export const Expenses = () => {
 
       <div className="rounded-2xl border border-brand-100 bg-white/95 p-6 shadow-sm">
         <div className="grid gap-4 md:grid-cols-2">
-          <label className="text-sm text-brand-500">
+          <label className="text-sm text-brand-800">
             <span className="mb-1 block font-medium text-brand-700">Mês</span>
             <input
               type="month"
@@ -170,7 +163,7 @@ export const Expenses = () => {
             />
           </label>
 
-          <label className="text-sm text-brand-500">
+          <label className="text-sm text-brand-800">
             <span className="mb-1 block font-medium text-brand-700">Categoria</span>
             <select
               className="w-full rounded-xl border border-brand-100 bg-white px-4 py-2 text-sm text-brand-700 focus:border-brand-500 focus:outline-none"
@@ -191,7 +184,7 @@ export const Expenses = () => {
       <div className="rounded-2xl border border-brand-100 bg-white/95 shadow-sm">
         <table className="w-full min-w-[700px] border-collapse text-left text-sm text-brand-700">
           <thead>
-            <tr className="border-b border-brand-100 text-xs uppercase tracking-wide text-brand-400">
+            <tr className="border-b border-brand-100 text-xs uppercase tracking-wide text-brand-700">
               <th className="px-6 py-4">Descrição</th>
               <th className="px-6 py-4">Categoria</th>
               <th className="px-6 py-4">Data</th>
@@ -203,7 +196,7 @@ export const Expenses = () => {
           <tbody>
             {isLoading && (
               <tr>
-                <td className="px-6 py-6 text-brand-500" colSpan={6}>
+                <td className="px-6 py-6 text-brand-800" colSpan={6}>
                   Carregando despesas...
                 </td>
               </tr>
@@ -211,7 +204,7 @@ export const Expenses = () => {
 
             {error && (
               <tr>
-                <td className="px-6 py-6 text-brand-600" colSpan={6}>
+                <td className="px-6 py-6 text-brand-800" colSpan={6}>
                   Não foi possível carregar as despesas.
                 </td>
               </tr>
@@ -219,7 +212,7 @@ export const Expenses = () => {
 
             {!isLoading && !error && (!data || data.length === 0) && (
               <tr>
-                <td className="px-6 py-6 text-brand-500" colSpan={6}>
+                <td className="px-6 py-6 text-brand-800" colSpan={6}>
                   Nenhuma despesa registrada.
                 </td>
               </tr>
@@ -229,13 +222,13 @@ export const Expenses = () => {
               data?.map((expense) => (
                 <tr key={expense.id} className="border-t border-brand-100">
                   <td className="px-6 py-4 text-sm font-medium text-brand-800">{expense.description}</td>
-                  <td className="px-6 py-4 text-brand-600">
+                  <td className="px-6 py-4 text-brand-800">
                     {categoryOptions.find((opt) => opt.value === expense.category)?.label ?? expense.category}
                   </td>
-                  <td className="px-6 py-4 text-brand-600">
+                  <td className="px-6 py-4 text-brand-800">
                     {formatCalendarDate(expense.expenseDate)}
                   </td>
-                  <td className="px-6 py-4 text-brand-500">{expense.notes ? expense.notes : '—'}</td>
+                  <td className="px-6 py-4 text-brand-800">{expense.notes ? expense.notes : '—'}</td>
                   <td className="px-6 py-4 text-right text-brand-700">
                     {expense.amount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                   </td>
@@ -285,12 +278,12 @@ export const Expenses = () => {
           <div className="max-h-[calc(100%-2rem)] w-full max-w-xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <p className="text-xs uppercase tracking-[0.4em] text-brand-400">Nova</p>
+                <p className="text-xs uppercase tracking-[0.4em] text-brand-700">Nova</p>
                 <h3 className="text-xl font-semibold text-brand-700">Registrar despesa</h3>
               </div>
               <button
                 type="button"
-                className="text-sm font-semibold text-brand-500 hover:text-brand-700"
+                className="text-sm font-semibold text-brand-800 hover:text-brand-700"
                 onClick={() => {
                   setIsCreateOpen(false)
                   setFormError(null)
@@ -316,12 +309,12 @@ export const Expenses = () => {
           <div className="max-h-[calc(100%-2rem)] w-full max-w-xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <p className="text-xs uppercase tracking-[0.4em] text-brand-400">Editar</p>
+                <p className="text-xs uppercase tracking-[0.4em] text-brand-700">Editar</p>
                 <h3 className="text-xl font-semibold text-brand-700">{editingExpense.description}</h3>
               </div>
               <button
                 type="button"
-                className="text-sm font-semibold text-brand-500 hover:text-brand-700"
+                className="text-sm font-semibold text-brand-800 hover:text-brand-700"
                 onClick={() => {
                   setEditingExpense(null)
                   setFormError(null)

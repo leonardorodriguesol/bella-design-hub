@@ -8,7 +8,7 @@ O Bella Design Hub organiza o dia a dia da marcenaria: clientes, pedidos, ordens
 - [Clientes](#clientes)
 - [Pedidos](#pedidos)
 - [Ordens de serviço](#ordens-de-serviço)
-- [Produção](#produção)
+- [Plano do dia](#plano-do-dia)
 - [Despesas](#despesas)
 - [Financeiro](#financeiro)
 - [Cópia de segurança](#cópia-de-segurança)
@@ -73,12 +73,14 @@ Não desinstale o sistema antigo nem o Docker Desktop, e não apague nada dentro
 
 ## Primeiros passos
 
-O menu fica à esquerda da tela. A ordem que funciona melhor para começar é esta:
+O menu fica à esquerda da tela, dividido em **Vendas**, **Oficina** e **Dinheiro**. Para ter mais espaço, clique em **Recolher menu**, no canto de baixo: ficam só os ícones, e o nome aparece ao passar o mouse.
+
+A ordem que funciona melhor para começar é esta:
 
 1. Em **Clientes**, cadastre quem está comprando.
-2. Em **Produção**, cadastre os produtos que você fabrica, com as peças de cada um. Esse passo é opcional, mas preenche o preço sozinho no pedido e calcula as peças do dia.
+2. Em **Plano do dia**, cadastre os produtos que você fabrica, com as peças de cada um. Esse passo é opcional, mas preenche o preço sozinho no pedido e calcula as peças do dia.
 3. Em **Pedidos**, registre a venda.
-4. Em **Produção**, coloque os produtos no plano do dia em que serão fabricados.
+4. Em **Plano do dia**, coloque os produtos na data em que serão fabricados.
 5. Em **Ordens de serviço**, gere e imprima o documento da entrega ou instalação.
 6. Quando entregar, volte em **Pedidos** e mude o status para **Entregue**. Só assim a venda entra no **Financeiro**.
 7. Em **Despesas**, registre os gastos.
@@ -165,7 +167,7 @@ Saem duas vias iguais, uma para o cliente e outra para a marcenaria, com linha d
 
 A OS guarda os itens como estavam quando foi gerada. Se você alterou o pedido, abra a OS em **Editar** e clique em **Salvar alterações** para trazer os itens e preços atuais.
 
-## Produção
+## Plano do dia
 
 ### Cadastrar um produto
 

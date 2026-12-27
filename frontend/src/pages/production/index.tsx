@@ -1,12 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 
 import { ProductForm } from '../../components/production/ProductForm'
+import { Button } from '../../components/ui/Button'
 import { IconActionButton } from '../../components/ui/IconActionButton'
+import { usePageSummary } from '../../hooks/usePageSummary'
 import { useProductMutations } from '../../hooks/useProductMutations'
 import { useProducts } from '../../hooks/useProducts'
 import { useProductionScheduleMutations } from '../../hooks/useProductionScheduleMutations'
 import { useProductionSchedules } from '../../hooks/useProductionSchedules'
 import { getHttpErrorMessage } from '../../lib/httpClient'
+import { countLabel } from '../../lib/text'
 import type { CreateProductInput, CreateProductionScheduleInput, Product, ProductionSchedule } from '../../types/product'
 
 const getLocalDateString = () => {
@@ -126,6 +129,12 @@ export const Production = () => {
   const daySchedules = useMemo(() => schedules ?? [], [schedules])
   const totalQuantity = daySchedules.reduce((sum, schedule) => sum + schedule.quantity, 0)
 
+  usePageSummary(
+    schedules && !schedulesError
+      ? `${countLabel(schedules.length, 'produto', 'produtos')}, ${countLabel(totalQuantity, 'unidade', 'unidades')}`
+      : null,
+  )
+
   const handleCreateProduct = async (values: CreateProductInput) => {
     setFormError(null)
     try {
@@ -234,52 +243,29 @@ export const Production = () => {
   return (
     <>
       <section className="mx-auto max-w-6xl space-y-6 screen-only">
-        <header className="rounded-3xl border border-brand-100 bg-white/95 p-6 text-brand-700 shadow-sm">
-          <div className="flex flex-col gap-5 text-brand-800 md:flex-row md:items-end md:justify-between">
-            <div className="space-y-2">
-              <p className="text-sm uppercase tracking-[0.3em] text-brand-400">Produção</p>
-              <h2 className="text-3xl font-semibold text-brand-800">Planejamento diário</h2>
-              <p className="text-sm text-brand-500">Agenda de fabricação com quantidades, peças e histórico por data.</p>
-              <p className="text-xs text-brand-400">
-                {loadingSchedules
-                  ? 'Carregando agenda...'
-                  : `${daySchedules.length.toLocaleString('pt-BR')} item(ns) planejado(s) em ${formatDate(selectedDate)}`}
-              </p>
-            </div>
-
-            <div className="flex flex-col gap-3 md:items-end">
-              <label className="flex flex-col text-xs uppercase tracking-[0.3em] text-brand-400 md:items-end">
-                <span>Data da produção</span>
-                <input
-                  type="date"
-                  className="mt-1 rounded-xl border border-brand-100 bg-white px-3 py-2 text-sm text-brand-700 focus:border-brand-500 focus:outline-none"
-                  value={selectedDate}
-                  onChange={(event) => setSelectedDate(event.target.value || getLocalDateString())}
-                />
-              </label>
-              <div className="flex flex-col gap-3 md:flex-row md:items-center md:gap-3 md:justify-end">
-                <button
-                  type="button"
-                  className="rounded-xl bg-brand-500 px-4 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-400"
-                  onClick={() => {
-                    setEditingProduct(null)
-                    setProductModalOpen(true)
-                    setFormError(null)
-                  }}
-                >
-                  Cadastrar produto
-                </button>
-                <button
-                  type="button"
-                  className="rounded-xl border border-brand-200 px-4 py-2.5 text-sm font-semibold text-brand-700 transition hover:bg-brand-50"
-                  onClick={() => setCatalogOpen(true)}
-                >
-                  Ver catálogo
-                </button>
-              </div>
-            </div>
-          </div>
-        </header>
+        <div className="flex flex-wrap items-end gap-3">
+          <label className="mr-auto text-sm font-medium text-brand-700">
+            <span className="mb-1 block">Data da produção</span>
+            <input
+              type="date"
+              className="rounded-xl border border-brand-200 bg-white px-4 py-2.5 text-sm text-brand-900 focus:border-brand-600 focus:outline-none"
+              value={selectedDate}
+              onChange={(event) => setSelectedDate(event.target.value || getLocalDateString())}
+            />
+          </label>
+          <Button
+            onClick={() => {
+              setEditingProduct(null)
+              setProductModalOpen(true)
+              setFormError(null)
+            }}
+          >
+            Cadastrar produto
+          </Button>
+          <Button variant="secondary" onClick={() => setCatalogOpen(true)}>
+            Ver catálogo
+          </Button>
+        </div>
 
         {feedback && (
           <div
@@ -295,7 +281,7 @@ export const Production = () => {
         <section className="rounded-3xl border border-brand-100 bg-white/95 p-5 text-brand-700 shadow-sm">
           <div>
             <h3 className="text-xl font-semibold text-brand-800">Adicionar produção</h3>
-            <p className="text-sm text-brand-500">Seleção de produto do catálogo para gerar as peças necessárias no dia.</p>
+            <p className="text-sm text-brand-800">Seleção de produto do catálogo para gerar as peças necessárias no dia.</p>
           </div>
 
           <form
@@ -326,7 +312,7 @@ export const Production = () => {
               }
             }}
           >
-            <label className="text-sm text-brand-600">
+            <label className="text-sm text-brand-800">
               <span className="mb-1 block font-semibold text-brand-700">Produto</span>
               <select
                 className="w-full rounded-2xl border border-brand-100 px-4 py-2 text-sm text-brand-700 focus:border-brand-500 focus:outline-none"
@@ -342,7 +328,7 @@ export const Production = () => {
               </select>
             </label>
 
-            <label className="text-sm text-brand-600">
+            <label className="text-sm text-brand-800">
               <span className="mb-1 block font-semibold text-brand-700">Quantidade</span>
               <input
                 type="number"
@@ -355,7 +341,7 @@ export const Production = () => {
 
             <button
               type="submit"
-              className="w-full rounded-2xl bg-brand-500 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-400"
+              className="w-full rounded-2xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-700"
               disabled={createSchedule.isPending}
             >
               {createSchedule.isPending ? 'Salvando...' : 'Adicionar ao plano'}
@@ -370,9 +356,9 @@ export const Production = () => {
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
               <h3 className="text-xl font-semibold text-brand-800">Produção do dia</h3>
-              <p className="text-sm text-brand-500">Lista das produções confirmadas e das peças calculadas para o dia.</p>
+              <p className="text-sm text-brand-800">Lista das produções confirmadas e das peças calculadas para o dia.</p>
             </div>
-            <div className="flex flex-col gap-2 text-xs font-semibold text-brand-600 sm:flex-row sm:items-center sm:gap-3">
+            <div className="flex flex-col gap-2 text-xs font-semibold text-brand-800 sm:flex-row sm:items-center sm:gap-3">
               <span className="rounded-full border border-brand-100 px-4 py-1">Total: {totalQuantity}</span>
               <button
                 type="button"
@@ -385,10 +371,10 @@ export const Production = () => {
           </div>
 
           <div className="mt-4 space-y-3">
-            {loadingSchedules && <p className="text-sm text-brand-500">Carregando...</p>}
+            {loadingSchedules && <p className="text-sm text-brand-800">Carregando...</p>}
             {schedulesError && <p className="text-sm text-red-600">Erro ao carregar o plano.</p>}
             {!loadingSchedules && !schedulesError && daySchedules.length === 0 && (
-              <p className="rounded-2xl border border-dashed border-brand-200 px-4 py-6 text-center text-sm text-brand-500">
+              <p className="rounded-2xl border border-dashed border-brand-200 px-4 py-6 text-center text-sm text-brand-800">
                 Nada planejado para {formatDate(selectedDate)}.
               </p>
             )}
@@ -402,15 +388,15 @@ export const Production = () => {
                   <li key={schedule.id} className="p-4">
                     <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
                       <div className="product-header">
-                        <p className="text-xs uppercase tracking-[0.4em] text-brand-400">Produto</p>
+                        <p className="text-xs uppercase tracking-[0.4em] text-brand-700">Produto</p>
                         <h4 className="text-lg font-semibold text-brand-800">{productName}</h4>
-                        <p className="text-sm text-brand-500">Qtd: {schedule.quantity}</p>
+                        <p className="text-sm text-brand-800">Qtd: {schedule.quantity}</p>
                       </div>
 
                       <div className="flex items-center gap-2">
                         <button
                           type="button"
-                          className="rounded-full border border-brand-100 px-3 py-1 text-xs font-semibold text-brand-600 transition hover:bg-brand-50"
+                          className="rounded-full border border-brand-100 px-3 py-1 text-xs font-semibold text-brand-800 transition hover:bg-brand-50"
                           onClick={() => setExpandedScheduleId(expanded ? null : schedule.id)}
                         >
                           {expanded ? 'Ocultar peças' : 'Ver peças'}
@@ -444,7 +430,7 @@ export const Production = () => {
                       <div className="mt-3 overflow-x-auto">
                         <table className="w-full text-left text-sm text-brand-700">
                           <thead>
-                            <tr className="text-xs uppercase tracking-wide text-brand-400">
+                            <tr className="text-xs uppercase tracking-wide text-brand-700">
                               <th className="pb-1">Peça</th>
                               <th className="pb-1">Medidas</th>
                               <th className="pb-1 text-right">Qtd.</th>
@@ -453,8 +439,8 @@ export const Production = () => {
                           <tbody>
                             {schedule.parts.map((part) => (
                               <tr key={part.id}>
-                                <td className="py-1 text-brand-600">{part.name}</td>
-                                <td className="py-1 text-brand-600">{part.measurements || '—'}</td>
+                                <td className="py-1 text-brand-800">{part.name}</td>
+                                <td className="py-1 text-brand-800">{part.measurements || '—'}</td>
                                 <td className="py-1 text-right text-brand-800">{part.quantity}</td>
                               </tr>
                             ))}
@@ -475,14 +461,14 @@ export const Production = () => {
           <div className="max-h-[calc(100%-2rem)] w-full max-w-2xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <p className="text-xs uppercase tracking-[0.4em] text-brand-400">{editingProduct ? 'Editar' : 'Novo'}</p>
+                <p className="text-xs uppercase tracking-[0.4em] text-brand-700">{editingProduct ? 'Editar' : 'Novo'}</p>
                 <h3 className="text-xl font-semibold text-brand-700">
                   {editingProduct ? editingProduct.name : 'Adicionar produto'}
                 </h3>
               </div>
               <button
                 type="button"
-                className="text-sm font-semibold text-brand-500 hover:text-brand-700"
+                className="text-sm font-semibold text-brand-800 hover:text-brand-700"
                 onClick={() => {
                   setProductModalOpen(false)
                   setEditingProduct(null)
@@ -513,20 +499,20 @@ export const Production = () => {
           <div className="relative w-full max-w-4xl rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
             <header className="mb-4 flex flex-col gap-2 text-brand-700 md:flex-row md:items-center md:justify-between">
               <div>
-                <p className="text-xs uppercase tracking-[0.4em] text-brand-400">Catálogo</p>
+                <p className="text-xs uppercase tracking-[0.4em] text-brand-700">Catálogo</p>
                 <h3 className="text-2xl font-semibold">Produtos e peças</h3>
               </div>
               <div className="flex gap-3">
                 <button
                   type="button"
-                  className="rounded-2xl border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-600 transition hover:bg-brand-50"
+                  className="rounded-2xl border border-brand-200 px-4 py-2 text-sm font-semibold text-brand-800 transition hover:bg-brand-50"
                   onClick={() => setCatalogOpen(false)}
                 >
                   Fechar
                 </button>
                 <button
                   type="button"
-                  className="inline-flex items-center gap-2 rounded-2xl bg-brand-500 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-brand-400"
+                  className="inline-flex items-center gap-2 rounded-2xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white shadow hover:bg-brand-700"
                   onClick={() => {
                     setCatalogOpen(false)
                     setEditingProduct(null)
@@ -550,13 +536,13 @@ export const Production = () => {
                         <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
                           <div className="text-brand-700">
                             <h4 className="text-lg font-semibold text-brand-800">{product.name}</h4>
-                            {product.description && <p className="text-sm text-brand-500">{product.description}</p>}
-                            <p className="text-xs text-brand-400">{product.parts.length} peça(s)</p>
+                            {product.description && <p className="text-sm text-brand-800">{product.description}</p>}
+                            <p className="text-xs text-brand-700">{product.parts.length} peça(s)</p>
                           </div>
                           <div className="flex flex-wrap gap-2">
                             <button
                               type="button"
-                              className="rounded-full border border-brand-200 px-3 py-1 text-xs font-semibold text-brand-600 transition hover:bg-brand-50"
+                              className="rounded-full border border-brand-200 px-3 py-1 text-xs font-semibold text-brand-800 transition hover:bg-brand-50"
                               onClick={() => setExpandedCatalogId(expanded ? null : product.id)}
                             >
                               {expanded ? 'Ocultar peças' : 'Ver peças'}
@@ -605,7 +591,7 @@ export const Production = () => {
                             {product.parts.length > 0 ? (
                               <table className="w-full text-left text-sm text-brand-700">
                                 <thead>
-                                  <tr className="text-xs uppercase tracking-wide text-brand-400">
+                                  <tr className="text-xs uppercase tracking-wide text-brand-700">
                                     <th className="pb-1">Peça</th>
                                     <th className="pb-1">Medidas</th>
                                     <th className="pb-1 text-right">Qtd.</th>
@@ -614,15 +600,15 @@ export const Production = () => {
                                 <tbody>
                                   {product.parts.map((part) => (
                                     <tr key={part.id}>
-                                      <td className="py-1 text-brand-600">{part.name}</td>
-                                      <td className="py-1 text-brand-600">{part.measurements || '—'}</td>
+                                      <td className="py-1 text-brand-800">{part.name}</td>
+                                      <td className="py-1 text-brand-800">{part.measurements || '—'}</td>
                                       <td className="py-1 text-right text-brand-800">{part.quantity}</td>
                                     </tr>
                                   ))}
                                 </tbody>
                               </table>
                             ) : (
-                              <p className="text-sm text-brand-500">Sem peças cadastradas.</p>
+                              <p className="text-sm text-brand-800">Sem peças cadastradas.</p>
                             )}
                           </div>
                         )}
@@ -631,7 +617,7 @@ export const Production = () => {
                   })}
                 </ul>
               ) : (
-                <p className="rounded-2xl border border-dashed border-brand-200 px-4 py-6 text-center text-sm text-brand-500">
+                <p className="rounded-2xl border border-dashed border-brand-200 px-4 py-6 text-center text-sm text-brand-800">
                   Nenhum produto cadastrado ainda.
                 </p>
               )}

@@ -1,4 +1,4 @@
-import logo from '../../assets/logbelladesign.png'
+import logo from '../../assets/logo-bella-design.png'
 
 export const Home = () => {
   return (
@@ -13,9 +13,9 @@ export const Home = () => {
           <span className="inline-flex items-center rounded-full border border-brand-200 bg-brand-50 px-4 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-brand-600">
             Plataforma Bella Design
           </span>
-          <h1 className="max-w-3xl text-3xl font-semibold leading-tight text-brand-900 sm:text-5xl">
+          <h2 className="max-w-3xl text-3xl font-semibold leading-tight text-brand-900 sm:text-5xl">
             Gestão comercial, financeira e de produção em um só lugar.
-          </h1>
+          </h2>
           <p className="max-w-2xl text-base leading-relaxed text-brand-600">
             Um painel direto para organizar clientes, pedidos, ordens de serviço, despesas e planejamento da marcenaria.
           </p>

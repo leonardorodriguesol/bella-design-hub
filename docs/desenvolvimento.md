@@ -32,15 +32,17 @@ O programa abre o servidor em uma porta livre de `127.0.0.1`, e a janela fala co
 
 - **Stack**: React 19, React Router, React Query, React Hook Form + Zod, Axios e Tailwind CSS.
 - **Rotas**:
-  - `/` home
+  - `/` início
   - `/finance` financeiro
   - `/customers` clientes
   - `/orders` pedidos
   - `/service-orders` ordens de serviço
   - `/expenses` despesas
-  - `/production` produção
+  - `/production` plano do dia
   - `/backup` exportar e restaurar
   - `/help` manual
+- **Menu e títulos**: `frontend/src/components/layout/navigation.ts`. O nome no menu é o título da tela; o resumo ao lado vem da página, por `usePageSummary`.
+- **Componentes comuns**: `frontend/src/components/ui/`.
 - **UX da operação**:
   - Modais de criação/edição.
   - Feedback de sucesso/erro por ação.

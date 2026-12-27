@@ -1,13 +1,17 @@
 import { useMemo, useRef, useState } from 'react'
 
 import { OrderForm, type OrderFormValues } from '../../components/orders/OrderForm'
+import { Button } from '../../components/ui/Button'
 import { IconActionButton } from '../../components/ui/IconActionButton'
+import { PlusIcon } from '../../components/ui/icons'
 import { useOrders } from '../../hooks/useOrders'
 import { useCustomers } from '../../hooks/useCustomers'
+import { usePageSummary } from '../../hooks/usePageSummary'
 import { useOrderMutations } from '../../hooks/useOrderMutations'
 import { useProducts } from '../../hooks/useProducts'
 import { formatCalendarDate, todayLocal } from '../../lib/dates'
 import { getHttpErrorMessage } from '../../lib/httpClient'
+import { countLabel } from '../../lib/text'
 import type { Order, OrderStatus, UpdateOrderInput } from '../../types/order'
 
 type OrderFilterStatus = OrderStatus | 'Overdue'
@@ -97,7 +101,7 @@ export const Orders = () => {
     return {
       label,
       isOverdue: overdue,
-      textClass: overdue ? 'text-red-600 font-semibold' : 'text-brand-600',
+      textClass: overdue ? 'text-red-600 font-semibold' : 'text-brand-800',
       badgeClass: overdue ? 'bg-red-50 text-red-700 border-red-200' : 'bg-brand-50 text-brand-700 border-brand-100',
     }
   }
@@ -109,6 +113,8 @@ export const Orders = () => {
     }
     return data
   }, [data, filters.status])
+
+  usePageSummary(data && !error ? countLabel(displayedOrders.length, 'pedido', 'pedidos') : null)
 
   const showEmptyState = !isLoading && !error && displayedOrders.length === 0
   // ativos, mais os inativos que o pedido em edição já usa
@@ -213,29 +219,12 @@ export const Orders = () => {
 
   return (
     <section className="mx-auto max-w-6xl space-y-6">
-      <header className="rounded-3xl border border-brand-100 bg-white/95 p-6 text-brand-700 shadow-sm">
-        <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-          <div className="space-y-2">
-            <p className="text-sm uppercase tracking-[0.3em] text-brand-400">Pedidos</p>
-            <h2 className="text-3xl font-semibold text-brand-800">Acompanhamento comercial</h2>
-            <p className="text-sm text-brand-500">
-              Pedidos com filtros por cliente e status para leitura rápida da operação.
-            </p>
-            <p className="text-xs text-brand-400">
-              {isLoading ? 'Carregando pedidos...' : `${displayedOrders.length.toLocaleString('pt-BR')} pedido(s) no total`}
-            </p>
-          </div>
-
-          <button
-            type="button"
-            className="inline-flex items-center justify-center gap-2 rounded-xl bg-brand-500 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-brand-400"
-            onClick={() => setIsCreateOpen(true)}
-          >
-            <span aria-hidden>＋</span>
-            Novo pedido
-          </button>
-        </div>
-      </header>
+      <div className="flex justify-end">
+        <Button onClick={() => setIsCreateOpen(true)}>
+          <PlusIcon />
+          Novo pedido
+        </Button>
+      </div>
 
       {feedback && (
         <div
@@ -251,7 +240,7 @@ export const Orders = () => {
 
       <div className="rounded-2xl border border-brand-100 bg-white/95 p-6 shadow-sm">
         <div className="grid gap-4 md:grid-cols-3">
-          <label className="text-sm text-brand-500">
+          <label className="text-sm text-brand-800">
             <span className="mb-1 block font-medium text-brand-700">Cliente</span>
             <div className="relative">
               <button
@@ -260,7 +249,7 @@ export const Orders = () => {
                 onClick={() => setIsCustomerFilterOpen((prev) => !prev)}
               >
                 <span>{selectedCustomerLabel}</span>
-                <span className={`text-brand-500 transition-transform ${isCustomerFilterOpen ? 'rotate-180' : ''}`}>
+                <span className={`text-brand-800 transition-transform ${isCustomerFilterOpen ? 'rotate-180' : ''}`}>
                   ▼
                 </span>
               </button>
@@ -270,7 +259,7 @@ export const Orders = () => {
                   <div className="border-b border-brand-100 p-3">
                     <input
                       type="text"
-                      className="w-full rounded-xl border border-brand-100 px-4 py-2 text-sm text-brand-700 placeholder:text-brand-300 focus:border-brand-500 focus:outline-none"
+                      className="w-full rounded-xl border border-brand-100 px-4 py-2 text-sm text-brand-700 placeholder:text-brand-700 focus:border-brand-500 focus:outline-none"
                       placeholder="Digite parte do nome"
                       value={customerSearch}
                       onChange={(event) => setCustomerSearch(event.target.value)}
@@ -280,15 +269,15 @@ export const Orders = () => {
                     <button
                       type="button"
                       className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition hover:bg-brand-50 ${
-                        !filters.customerId ? 'bg-brand-50 text-brand-800' : 'text-brand-600'
+                        !filters.customerId ? 'bg-brand-50 text-brand-800' : 'text-brand-800'
                       }`}
                       onClick={() => handleSelectCustomer(undefined)}
                     >
                       <span>Todos</span>
-                      {!filters.customerId && <span className="text-xs text-brand-400">Selecionado</span>}
+                      {!filters.customerId && <span className="text-xs text-brand-700">Selecionado</span>}
                     </button>
                     {filteredCustomers.length === 0 && (
-                      <p className="px-3 py-2 text-xs text-brand-400">Nenhum cliente encontrado.</p>
+                      <p className="px-3 py-2 text-xs text-brand-700">Nenhum cliente encontrado.</p>
                     )}
                     {filteredCustomers.map((customer) => {
                       const isActive = filters.customerId === customer.id
@@ -297,12 +286,12 @@ export const Orders = () => {
                           type="button"
                           key={customer.id}
                           className={`flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm transition hover:bg-brand-50 ${
-                            isActive ? 'bg-brand-50 text-brand-800' : 'text-brand-600'
+                            isActive ? 'bg-brand-50 text-brand-800' : 'text-brand-800'
                           }`}
                           onClick={() => handleSelectCustomer(customer.id)}
                         >
                           <span>{customer.name}</span>
-                          {isActive && <span className="text-xs text-brand-400">Selecionado</span>}
+                          {isActive && <span className="text-xs text-brand-700">Selecionado</span>}
                         </button>
                       )
                     })}
@@ -312,7 +301,7 @@ export const Orders = () => {
             </div>
           </label>
 
-          <label className="text-sm text-brand-500">
+          <label className="text-sm text-brand-800">
             <span className="mb-1 block font-medium text-brand-700">Status</span>
             <select
               className="w-full rounded-xl border border-brand-100 px-4 py-2 text-sm text-brand-700 focus:border-brand-500 focus:outline-none"
@@ -335,7 +324,7 @@ export const Orders = () => {
       <div className="rounded-2xl border border-brand-100 bg-white/95 shadow-sm">
         <table className="w-full min-w-[700px] border-collapse text-left text-sm text-brand-700">
           <thead>
-            <tr className="border-b border-brand-100 text-xs uppercase tracking-wide text-brand-400">
+            <tr className="border-b border-brand-100 text-xs uppercase tracking-wide text-brand-700">
               <th className="px-6 py-4">Código</th>
               <th className="px-6 py-4">Cliente</th>
               <th className="px-6 py-4">Status</th>
@@ -348,7 +337,7 @@ export const Orders = () => {
           <tbody>
             {isLoading && (
               <tr>
-                <td className="px-6 py-6 text-brand-500" colSpan={7}>
+                <td className="px-6 py-6 text-brand-800" colSpan={7}>
                   Carregando pedidos...
                 </td>
               </tr>
@@ -356,7 +345,7 @@ export const Orders = () => {
 
             {error && (
               <tr>
-                <td className="px-6 py-6 text-brand-600" colSpan={7}>
+                <td className="px-6 py-6 text-brand-800" colSpan={7}>
                   Não foi possível carregar os pedidos.
                 </td>
               </tr>
@@ -364,7 +353,7 @@ export const Orders = () => {
 
             {showEmptyState && (
               <tr>
-                <td className="px-6 py-6 text-brand-500" colSpan={7}>
+                <td className="px-6 py-6 text-brand-800" colSpan={7}>
                   Nenhum pedido encontrado.
                 </td>
               </tr>
@@ -377,15 +366,15 @@ export const Orders = () => {
                 return (
                   <tr key={order.id} className="border-t border-brand-100">
                     <td className="px-6 py-4 text-sm font-medium text-brand-800">{order.code}</td>
-                    <td className="px-6 py-4 text-brand-600">{customerMap[order.customerId] ?? '—'}</td>
+                    <td className="px-6 py-4 text-brand-800">{customerMap[order.customerId] ?? '—'}</td>
                     <td className={`px-6 py-4 ${statusInfo.textClass}`}>{statusInfo.label}</td>
-                    <td className="px-6 py-4 text-brand-600">
+                    <td className="px-6 py-4 text-brand-800">
                       {order.totalAmount.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' })}
                     </td>
-                    <td className="px-6 py-4 text-brand-600">
+                    <td className="px-6 py-4 text-brand-800">
                       {new Date(order.createdAt).toLocaleDateString('pt-BR')}
                     </td>
-                    <td className="px-6 py-4 text-brand-600">
+                    <td className="px-6 py-4 text-brand-800">
                       {formatCalendarDate(order.deliveryDate)}
                     </td>
                     <td className="px-6 py-4 text-right text-sm">
@@ -449,12 +438,12 @@ export const Orders = () => {
           <div className="max-h-[calc(100%-2rem)] w-full max-w-2xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <p className="text-xs uppercase tracking-[0.4em] text-brand-400">Novo</p>
+                <p className="text-xs uppercase tracking-[0.4em] text-brand-700">Novo</p>
                 <h3 className="text-xl font-semibold text-brand-700">Criar pedido</h3>
               </div>
               <button
                 type="button"
-                className="text-sm font-semibold text-brand-500 hover:text-brand-700"
+                className="text-sm font-semibold text-brand-800 hover:text-brand-700"
                 onClick={closeCreateModal}
               >
                 Fechar
@@ -477,12 +466,12 @@ export const Orders = () => {
           <div className="max-h-[calc(100%-2rem)] w-full max-w-2xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
             <div className="mb-4 flex items-center justify-between">
               <div>
-                <p className="text-xs uppercase tracking-[0.4em] text-brand-400">Editar</p>
+                <p className="text-xs uppercase tracking-[0.4em] text-brand-700">Editar</p>
                 <h3 className="text-xl font-semibold text-brand-700">{editingOrder.code}</h3>
               </div>
               <button
                 type="button"
-                className="text-sm font-semibold text-brand-500 hover:text-brand-700"
+                className="text-sm font-semibold text-brand-800 hover:text-brand-700"
                 onClick={closeEditModal}
               >
                 Fechar
@@ -512,13 +501,13 @@ export const Orders = () => {
           <div className="w-full max-w-md space-y-6 overflow-y-auto border-l border-brand-100 bg-white/95 p-6 shadow-2xl">
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-xs uppercase tracking-[0.4em] text-brand-400">Detalhes</p>
+                <p className="text-xs uppercase tracking-[0.4em] text-brand-700">Detalhes</p>
                 <h3 className="text-2xl font-semibold text-brand-700">{selectedOrder.code}</h3>
-                <p className="text-sm text-brand-500">{customerMap[selectedOrder.customerId] ?? '—'}</p>
+                <p className="text-sm text-brand-800">{customerMap[selectedOrder.customerId] ?? '—'}</p>
               </div>
               <button
                 type="button"
-                className="rounded-full border border-brand-100 px-4 py-1 text-sm font-semibold text-brand-500 hover:bg-brand-50"
+                className="rounded-full border border-brand-100 px-4 py-1 text-sm font-semibold text-brand-800 hover:bg-brand-50"
                 onClick={() => setSelectedOrder(null)}
               >
                 Fechar
@@ -533,7 +522,7 @@ export const Orders = () => {
 
             <div className="rounded-2xl border border-brand-100 bg-white p-4 shadow-sm">
               <div className="flex items-center justify-between text-sm">
-                <span className="text-brand-500">Status atual</span>
+                <span className="text-brand-800">Status atual</span>
                 <span className={`rounded-full border px-3 py-1 text-xs font-semibold ${getOrderStatusInfo(selectedOrder).badgeClass}`}>
                   {getOrderStatusInfo(selectedOrder).label}
                 </span>
@@ -553,7 +542,7 @@ export const Orders = () => {
                             isReached ? 'bg-brand-500' : 'bg-brand-100'
                           }`}
                         />
-                        <span className={`text-sm ${isReached ? 'text-brand-700' : 'text-brand-300'}`}>
+                        <span className={`text-sm ${isReached ? 'font-semibold text-brand-900' : 'text-brand-800'}`}>
                           {status.label}
                         </span>
                       </div>
@@ -565,17 +554,17 @@ export const Orders = () => {
 
             <div className="grid gap-4 rounded-2xl border border-brand-100 bg-white p-4 shadow-sm text-sm md:grid-cols-2">
               <div>
-                <p className="text-brand-400">Criado em</p>
+                <p className="text-brand-700">Criado em</p>
                 <p className="text-brand-700">{new Date(selectedOrder.createdAt).toLocaleDateString('pt-BR')}</p>
               </div>
               <div>
-                <p className="text-brand-400">Entrega prevista</p>
+                <p className="text-brand-700">Entrega prevista</p>
                 <p className="text-brand-700">
                   {formatCalendarDate(selectedOrder.deliveryDate)}
                 </p>
               </div>
               <div>
-                <p className="text-brand-400">Atualizado em</p>
+                <p className="text-brand-700">Atualizado em</p>
                 <p className="text-brand-700">
                   {selectedOrder.updatedAt
                     ? new Date(selectedOrder.updatedAt).toLocaleDateString('pt-BR')
@@ -583,7 +572,7 @@ export const Orders = () => {
                 </p>
               </div>
               <div>
-                <p className="text-brand-400">Total</p>
+                <p className="text-brand-700">Total</p>
                 <p className="text-brand-700">
                   {selectedOrder.totalAmount.toLocaleString('pt-BR', {
                     style: 'currency',
@@ -596,13 +585,13 @@ export const Orders = () => {
             <div className="space-y-3 rounded-2xl border border-brand-100 bg-white p-4 shadow-sm">
               <div className="flex items-center justify-between">
                 <h4 className="text-base font-semibold text-brand-700">Itens do pedido</h4>
-                <span className="text-sm text-brand-400">{selectedOrder.items.length} itens</span>
+                <span className="text-sm text-brand-700">{selectedOrder.items.length} itens</span>
               </div>
               <div className="space-y-3">
                 {selectedOrder.items.map((item) => (
                   <div key={item.id ?? item.description} className="rounded-xl border border-brand-50 bg-brand-50/60 p-3">
                     <p className="text-sm font-semibold text-brand-700">{item.description}</p>
-                    <div className="mt-2 flex items-center justify-between text-sm text-brand-500">
+                    <div className="mt-2 flex items-center justify-between text-sm text-brand-800">
                       <span>Qtd: {item.quantity}</span>
                       <span>
                         {item.unitPrice.toLocaleString('pt-BR', {

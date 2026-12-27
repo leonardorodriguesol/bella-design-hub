@@ -1,28 +1,15 @@
 import { useLocation } from 'react-router-dom'
 
-const pageTitles: Record<string, string> = {
-  '/': 'Home',
-  '/finance': 'Financeiro',
-  '/customers': 'Clientes',
-  '/orders': 'Pedidos',
-  '/service-orders': 'Ordens de serviço',
-  '/expenses': 'Despesas',
-  '/production': 'Produção',
-  '/backup': 'Backup',
-  '/help': 'Ajuda',
-}
+import { getPageTitle } from './navigation'
 
-export const Header = () => {
-  const location = useLocation()
-  const normalizedPath = location.pathname.replace(/\/$/, '') || '/'
-  const pageTitle = pageTitles[normalizedPath] ?? 'Painel'
+/** Topo da janela: só textos, com espaço à direita para os botões do Windows. */
+export const Header = ({ summary }: { summary: string | null }) => {
+  const { pathname } = useLocation()
 
   return (
-    <header className="window-bar flex items-center border-b border-brand-100 bg-white/80 px-8 py-4 text-brand-700 backdrop-blur">
-      <div>
-        <p className="text-xs uppercase tracking-[0.4em] text-brand-400">Painel</p>
-        <p className="text-lg font-semibold text-brand-700">{pageTitle}</p>
-      </div>
+    <header className="window-bar flex min-h-[72px] shrink-0 items-baseline gap-4 pb-2 pl-7 pr-40 pt-6">
+      <h1 className="whitespace-nowrap text-2xl font-bold text-brand-900">{getPageTitle(pathname)}</h1>
+      {summary && <p className="min-w-0 truncate text-sm text-brand-800">{summary}</p>}
     </header>
   )
 }

@@ -1,13 +1,17 @@
 import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
 
 import { ServiceOrderForm, type ServiceOrderFormValues } from '../../components/serviceOrders/ServiceOrderForm'
+import { Button } from '../../components/ui/Button'
 import { IconActionButton } from '../../components/ui/IconActionButton'
+import { PlusIcon } from '../../components/ui/icons'
 import { useCustomers } from '../../hooks/useCustomers'
 import { useOrders } from '../../hooks/useOrders'
+import { usePageSummary } from '../../hooks/usePageSummary'
 import { useServiceOrderMutations } from '../../hooks/useServiceOrderMutations'
 import { useServiceOrders } from '../../hooks/useServiceOrders'
 import { formatCalendarDate } from '../../lib/dates'
 import { getHttpErrorMessage } from '../../lib/httpClient'
+import { countLabel } from '../../lib/text'
 import type { Customer } from '../../types/customer'
 import type { Order } from '../../types/order'
 import type { ServiceOrder } from '../../types/serviceOrder'
@@ -260,6 +264,7 @@ export const ServiceOrders = () => {
   }
 
   const displayedOrders = serviceOrders ?? []
+  usePageSummary(serviceOrders && !error ? countLabel(serviceOrders.length, 'ordem', 'ordens') : null)
   const showEmptyState = !isLoading && !error && displayedOrders.length === 0
   const formDefaultValues = useMemo<Partial<ServiceOrderFormValues> | undefined>(() => {
     if (!editingOrder) return undefined
@@ -284,32 +289,13 @@ export const ServiceOrders = () => {
   return (
     <>
       <section className="mx-auto max-w-6xl space-y-6 screen-only">
-        <header className="rounded-3xl border border-brand-100 bg-white/95 p-6 text-brand-700 shadow-sm">
-          <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-            <div className="space-y-2">
-              <p className="text-sm uppercase tracking-[0.3em] text-brand-400">Ordens de serviço</p>
-              <h2 className="text-3xl font-semibold text-brand-800">Entregas e instalações</h2>
-              <p className="text-sm text-brand-500">
-                Ordens geradas a partir dos pedidos para organizar execução e impressão.
-              </p>
-              <p className="text-xs text-brand-400">
-                {isLoading ? 'Carregando ordens...' : `${displayedOrders.length.toLocaleString('pt-BR')} ordem(ns) registrada(s)`}
-              </p>
-            </div>
-
-            <IconActionButton
-              label="Gerar ordem de serviço"
-              variant="primary"
-              onClick={openCreateModal}
-              disabled={!ordersForForm.length}
-            >
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-            </IconActionButton>
-          </div>
-          {!ordersForForm.length && <p className="text-xs text-brand-400">Cadastre pedidos para gerar ordens de serviço.</p>}
-        </header>
+        <div className="flex items-center justify-end gap-4">
+          {!ordersForForm.length && <p className="text-sm text-brand-800">Cadastre pedidos para gerar ordens de serviço.</p>}
+          <Button onClick={openCreateModal} disabled={!ordersForForm.length}>
+            <PlusIcon />
+            Gerar ordem de serviço
+          </Button>
+        </div>
 
         {feedback && (
           <div
@@ -326,7 +312,7 @@ export const ServiceOrders = () => {
         <div className="rounded-2xl border border-brand-100 bg-white/95 shadow-sm">
           <table className="w-full min-w-[700px] border-collapse text-left text-sm text-brand-700">
             <thead>
-              <tr className="border-b border-brand-100 text-xs uppercase tracking-wide text-brand-400">
+              <tr className="border-b border-brand-100 text-xs uppercase tracking-wide text-brand-700">
                 <th className="px-6 py-4">Pedido</th>
                 <th className="px-6 py-4">Cliente</th>
                 <th className="px-6 py-4">Data</th>
@@ -337,7 +323,7 @@ export const ServiceOrders = () => {
             <tbody>
               {isLoading && (
                 <tr>
-                  <td className="px-6 py-6 text-brand-500" colSpan={5}>
+                  <td className="px-6 py-6 text-brand-800" colSpan={5}>
                     Carregando ordens de serviço...
                   </td>
                 </tr>
@@ -345,7 +331,7 @@ export const ServiceOrders = () => {
 
               {error && (
                 <tr>
-                  <td className="px-6 py-6 text-brand-600" colSpan={5}>
+                  <td className="px-6 py-6 text-brand-800" colSpan={5}>
                     Não foi possível carregar as ordens de serviço.
                   </td>
                 </tr>
@@ -353,7 +339,7 @@ export const ServiceOrders = () => {
 
               {showEmptyState && (
                 <tr>
-                  <td className="px-6 py-6 text-brand-500" colSpan={5}>
+                  <td className="px-6 py-6 text-brand-800" colSpan={5}>
                     Nenhuma ordem de serviço encontrada.
                   </td>
                 </tr>
@@ -364,9 +350,9 @@ export const ServiceOrders = () => {
                   return (
                     <tr key={serviceOrder.id} className="border-t border-brand-100">
                       <td className="px-6 py-4 text-sm font-semibold text-brand-800">{serviceOrder.order?.code ?? '—'}</td>
-                      <td className="px-6 py-4 text-brand-600">{customerMap[serviceOrder.customerId] ?? '—'}</td>
-                      <td className="px-6 py-4 text-brand-600">{formatCalendarDate(serviceOrder.scheduledDate)}</td>
-                      <td className="px-6 py-4 text-brand-600">{serviceOrder.responsible ?? 'Não informado'}</td>
+                      <td className="px-6 py-4 text-brand-800">{customerMap[serviceOrder.customerId] ?? '—'}</td>
+                      <td className="px-6 py-4 text-brand-800">{formatCalendarDate(serviceOrder.scheduledDate)}</td>
+                      <td className="px-6 py-4 text-brand-800">{serviceOrder.responsible ?? 'Não informado'}</td>
                       <td className="px-6 py-4 text-right text-sm">
                         <div className="flex justify-end gap-2 flex-wrap">
                           <IconActionButton label="Ver detalhes" onClick={() => setSelectedOrder(serviceOrder)}>
@@ -449,14 +435,14 @@ export const ServiceOrders = () => {
             <div className="max-h-[calc(100%-2rem)] w-full max-w-2xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
               <div className="mb-4 flex items-center justify-between">
                 <div>
-                  <p className="text-xs uppercase tracking-[0.4em] text-brand-400">{editingOrder ? 'Editar OS' : 'Nova OS'}</p>
+                  <p className="text-xs uppercase tracking-[0.4em] text-brand-700">{editingOrder ? 'Editar OS' : 'Nova OS'}</p>
                   <h3 className="text-xl font-semibold text-brand-700">
                     {editingOrder ? 'Editar ordem de serviço' : 'Gerar ordem de serviço'}
                   </h3>
                 </div>
                 <button
                   type="button"
-                  className="text-sm font-semibold text-brand-500 hover:text-brand-700"
+                  className="text-sm font-semibold text-brand-800 hover:text-brand-700"
                   onClick={closeFormModal}
                 >
                   Fechar
@@ -487,9 +473,9 @@ export const ServiceOrders = () => {
           <div className="w-full max-w-md space-y-6 overflow-y-auto border-l border-brand-100 bg-white/95 p-6 shadow-2xl">
             <div className="flex items-start justify-between">
               <div>
-                <p className="text-xs uppercase tracking-[0.4em] text-brand-400">Detalhes</p>
+                <p className="text-xs uppercase tracking-[0.4em] text-brand-700">Detalhes</p>
                 <h3 className="text-2xl font-semibold text-brand-700">{selectedOrder.order?.code ?? 'Ordem'}</h3>
-                <p className="text-sm text-brand-500">{customerMap[selectedOrder.customerId] ?? '—'}</p>
+                <p className="text-sm text-brand-800">{customerMap[selectedOrder.customerId] ?? '—'}</p>
               </div>
               <div className="flex gap-2">
                 <IconActionButton label="Editar" onClick={() => openEditModal(selectedOrder)}>
@@ -562,17 +548,17 @@ export const ServiceOrders = () => {
 
             <div className="grid gap-4 rounded-2xl border border-brand-100 bg-white p-4 shadow-sm text-sm">
               <div>
-                <p className="text-brand-400">Data programada</p>
+                <p className="text-brand-700">Data programada</p>
                 <p className="text-brand-700">{formatCalendarDate(selectedOrder.scheduledDate)}</p>
               </div>
               <div>
-                <p className="text-brand-400">Responsável</p>
+                <p className="text-brand-700">Responsável</p>
                 <p className="text-brand-700">{selectedOrder.responsible ?? 'Não informado'}</p>
               </div>
             </div>
 
             {normalizeText(selectedOrder.notes) && (
-              <div className="rounded-2xl border border-brand-100 bg-white p-4 text-sm text-brand-600 shadow-sm">
+              <div className="rounded-2xl border border-brand-100 bg-white p-4 text-sm text-brand-800 shadow-sm">
                 <p className="text-sm font-semibold text-brand-700">Observações</p>
                 <p className="mt-2 whitespace-pre-line">{normalizeText(selectedOrder.notes)}</p>
               </div>
@@ -581,14 +567,14 @@ export const ServiceOrders = () => {
             <div className="space-y-3 rounded-2xl border border-brand-100 bg-white p-4 shadow-sm">
               <div className="flex items-center justify-between">
                 <h4 className="text-base font-semibold text-brand-700">Itens vinculados</h4>
-                <span className="text-sm text-brand-400">{selectedOrder.items.length} itens</span>
+                <span className="text-sm text-brand-700">{selectedOrder.items.length} itens</span>
               </div>
               <div className="space-y-3">
                 {selectedOrder.items.map((item) => (
                   <div key={item.id ?? item.description} className="rounded-xl border border-brand-50 bg-brand-50/60 p-3">
                     <p className="text-sm font-semibold text-brand-700">{item.description}</p>
-                    <p className="mt-1 text-sm text-brand-500">Qtd: {item.quantity}</p>
-                    <p className="mt-1 text-sm text-brand-500">Valor unit.: {formatCurrency(Number(item.unitPrice ?? 0))}</p>
+                    <p className="mt-1 text-sm text-brand-800">Qtd: {item.quantity}</p>
+                    <p className="mt-1 text-sm text-brand-800">Valor unit.: {formatCurrency(Number(item.unitPrice ?? 0))}</p>
                   </div>
                 ))}
               </div>

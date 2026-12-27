@@ -11,7 +11,7 @@ import { Finance } from '../../src/pages/finance'
 import { Orders } from '../../src/pages/orders'
 import { Production } from '../../src/pages/production'
 import { ServiceOrders } from '../../src/pages/service-orders'
-import { customer, expense, fakeApi, order, product, refuse, renderPage, schedule, setNow } from './fake-api'
+import { customer, expense, fakeApi, order, product, refuse, renderPage, renderRoutes, schedule, setNow } from './fake-api'
 
 const rowOf = async (text: string) => (await screen.findByText(text, { selector: 'td' })).closest('tr')!
 
@@ -97,12 +97,12 @@ describe('item 8: contador com o filtro Atrasado', () => {
         order({ id: 'o3', code: 'FUTURO', deliveryDate: '2026-02-20' }),
       ],
     })
-    renderPage(<Orders />)
+    renderRoutes('/orders')
     await rowOf('ATRASADO')
 
     await userEvent.setup().selectOptions(screen.getByLabelText('Status'), 'Overdue')
 
-    expect(screen.getByText(/pedido\(s\)/)).toHaveTextContent(/^1 pedido\(s\)/)
+    expect(screen.getByRole('heading', { level: 1 }).parentElement).toHaveTextContent(/1 pedido$/)
   })
 })
 

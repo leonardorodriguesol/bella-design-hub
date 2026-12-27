@@ -67,10 +67,10 @@ export const CustomerForm = ({ defaultValues, onSubmit, isSubmitting }: Customer
         <label className="block text-sm font-medium text-brand-700">Nome*</label>
         <input
           {...register('name')}
-          className="w-full rounded-xl border border-brand-100 px-4 py-2 text-sm text-brand-700 placeholder:text-brand-200 focus:border-brand-500 focus:outline-none"
+          className="w-full rounded-xl border border-brand-100 px-4 py-2 text-sm text-brand-700 placeholder:text-brand-800/60 focus:border-brand-500 focus:outline-none"
           placeholder="Cliente Exemplo"
         />
-        {errors.name && <p className="text-xs text-brand-600">{errors.name.message}</p>}
+        {errors.name && <p className="text-xs text-red-700">{errors.name.message}</p>}
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
@@ -78,20 +78,20 @@ export const CustomerForm = ({ defaultValues, onSubmit, isSubmitting }: Customer
           <label className="block text-sm font-medium text-brand-700">Email</label>
           <input
             {...register('email')}
-            className="w-full rounded-xl border border-brand-100 px-4 py-2 text-sm text-brand-700 placeholder:text-brand-200 focus:border-brand-500 focus:outline-none"
+            className="w-full rounded-xl border border-brand-100 px-4 py-2 text-sm text-brand-700 placeholder:text-brand-800/60 focus:border-brand-500 focus:outline-none"
             placeholder="contato@cliente.com"
           />
-          {errors.email && <p className="text-xs text-brand-600">{errors.email.message}</p>}
+          {errors.email && <p className="text-xs text-red-700">{errors.email.message}</p>}
         </div>
 
         <div className="space-y-1">
           <label className="block text-sm font-medium text-brand-700">Telefone</label>
           <input
             {...register('phone')}
-            className="w-full rounded-xl border border-brand-100 px-4 py-2 text-sm text-brand-700 placeholder:text-brand-200 focus:border-brand-500 focus:outline-none"
+            className="w-full rounded-xl border border-brand-100 px-4 py-2 text-sm text-brand-700 placeholder:text-brand-800/60 focus:border-brand-500 focus:outline-none"
             placeholder="(11) 99999-0000"
           />
-          {errors.phone && <p className="text-xs text-brand-600">{errors.phone.message}</p>}
+          {errors.phone && <p className="text-xs text-red-700">{errors.phone.message}</p>}
         </div>
       </div>
 
@@ -99,15 +99,15 @@ export const CustomerForm = ({ defaultValues, onSubmit, isSubmitting }: Customer
         <label className="block text-sm font-medium text-brand-700">Endereço</label>
         <input
           {...register('address')}
-          className="w-full rounded-xl border border-brand-100 px-4 py-2 text-sm text-brand-700 placeholder:text-brand-200 focus:border-brand-500 focus:outline-none"
+          className="w-full rounded-xl border border-brand-100 px-4 py-2 text-sm text-brand-700 placeholder:text-brand-800/60 focus:border-brand-500 focus:outline-none"
           placeholder="Rua Bella, 123"
         />
-        {errors.address && <p className="text-xs text-brand-600">{errors.address.message}</p>}
+        {errors.address && <p className="text-xs text-red-700">{errors.address.message}</p>}
       </div>
 
       <button
         type="submit"
-        className="rounded-xl bg-brand-500 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-400 disabled:opacity-60"
+        className="rounded-xl bg-brand-600 px-4 py-2 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-60"
         disabled={isSubmitting}
       >
         {isSubmitting ? 'Salvando...' : 'Salvar cliente'}
