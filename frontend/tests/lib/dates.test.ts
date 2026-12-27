@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
 
-import { formatCalendarDate, parseCalendarDate, todayLocal } from '../../src/lib/dates'
+import { addDays, addMonths, formatCalendarDate, parseCalendarDate, todayLocal } from '../../src/lib/dates'
 
 vi.stubEnv('TZ', 'America/Sao_Paulo')
 
@@ -40,5 +40,28 @@ describe('datas de calendário (America/Sao_Paulo)', () => {
     vi.setSystemTime(new Date(now))
 
     expect(todayLocal()).toBe(expected)
+  })
+})
+
+describe('addDays', () => {
+  it.each([
+    ['2026-12-31', 1, '2027-01-01'],
+    ['2027-01-01', -1, '2026-12-31'],
+    ['2026-03-01', -1, '2026-02-28'],
+    ['2028-02-28', 1, '2028-02-29'],
+  ])('%s %i dia(s): %s', (value, days, expected) => {
+    expect(addDays(value, days)).toBe(expected)
+  })
+})
+
+describe('addMonths', () => {
+  it.each([
+    ['2026-12', 1, '2027-01'],
+    ['2027-01', -1, '2026-12'],
+    ['2026-01', 1, '2026-02'],
+    ['2026-03', -1, '2026-02'],
+    ['2026-02', 24, '2028-02'],
+  ])('%s %i mês(es): %s', (value, months, expected) => {
+    expect(addMonths(value, months)).toBe(expected)
   })
 })

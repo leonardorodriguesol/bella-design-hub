@@ -7,9 +7,10 @@ import { Expenses } from '../../src/pages/expenses'
 import { Finance } from '../../src/pages/finance'
 import { Orders } from '../../src/pages/orders'
 import { Production } from '../../src/pages/production'
+import { Products } from '../../src/pages/products'
 import { customer, expense, fakeApi, order, product, refuse, renderPage, schedule, setNow } from './fake-api'
 
-const rowOf = async (text: string) => (await screen.findByText(text, { selector: 'td' })).closest('tr')!
+const rowOf = async (text: string) => (await screen.findByText(text, { selector: 'td, td *' })).closest('tr')!
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)))
 
 describe('item 12: cliente sem e-mail', () => {
@@ -18,7 +19,7 @@ describe('item 12: cliente sem e-mail', () => {
     renderPage(<Customers />)
     const user = userEvent.setup()
 
-    await user.click(screen.getByRole('button', { name: 'Adicionar cliente' }))
+    await user.click(screen.getByRole('button', { name: 'Novo cliente' }))
     await user.type(screen.getByPlaceholderText('Cliente Exemplo'), 'Carlos')
     await user.type(screen.getByPlaceholderText('contato@cliente.com'), 'carlos@')
     await user.click(screen.getByRole('button', { name: 'Salvar cliente' }))
@@ -100,7 +101,7 @@ describe('item 14: meses fora dos últimos 12', () => {
 
     fireEvent.change(field, { target: { value: month } })
 
-    expect(await screen.findByText(/R\$\s77,00 em despesas/)).toBeInTheDocument()
+    await waitFor(() => expect(screen.getByText('Despesas', { selector: 'p' }).closest('article')).toHaveTextContent(/R\$\s77,00/))
   })
 })
 
@@ -123,13 +124,11 @@ describe('item 15: quantidade fracionada', () => {
 
   it('produto: avisa em português e não envia', async () => {
     const sent = fakeApi({ 'GET /api/products': [product()] })
-    renderPage(<Production />)
+    renderPage(<Products />)
     const user = userEvent.setup()
 
-    await user.click(screen.getByRole('button', { name: 'Ver catálogo' }))
     await user.click(await screen.findByRole('button', { name: 'Editar produto' }))
-    // o outro campo "Quantidade" é o do planejamento
-    const field = screen.getAllByLabelText('Quantidade')[1]
+    const field = screen.getByLabelText('Quantidade')
     await user.clear(field)
     await user.type(field, '1.5')
     await user.click(screen.getByRole('button', { name: 'Salvar produto' }))
@@ -146,7 +145,7 @@ describe('item 15: quantidade fracionada', () => {
     await screen.findByRole('option', { name: 'Armário' })
     await user.selectOptions(screen.getByLabelText('Produto'), 'p1')
     fireEvent.change(screen.getByLabelText('Quantidade'), { target: { value: '1.5' } })
-    await user.click(screen.getByRole('button', { name: 'Adicionar ao plano' }))
+    await user.click(screen.getByRole('button', { name: 'Adicionar' }))
 
     expect(await screen.findByText(warning)).toBeInTheDocument()
     expect(sent.some((r) => r.method === 'POST')).toBe(false)
@@ -163,17 +162,17 @@ describe('item 16: mensagem do servidor em clientes', () => {
     renderPage(<Customers />)
     const user = userEvent.setup()
 
-    await user.click(screen.getByRole('button', { name: 'Adicionar cliente' }))
+    await user.click(screen.getByRole('button', { name: 'Novo cliente' }))
     await user.type(screen.getByPlaceholderText('Cliente Exemplo'), 'Carlos')
     await user.type(screen.getByPlaceholderText('contato@cliente.com'), 'c@d.com')
     await user.click(screen.getByRole('button', { name: 'Salvar cliente' }))
 
-    expect(await modal('Adicionar cliente').findByText(message)).toBeInTheDocument()
+    expect(await modal('Novo cliente').findByText(message)).toBeInTheDocument()
     expect(screen.getByPlaceholderText('Cliente Exemplo')).toHaveValue('Carlos')
 
     await user.click(screen.getByRole('button', { name: 'Fechar' }))
-    await user.click(screen.getByRole('button', { name: 'Adicionar cliente' }))
-    expect(modal('Adicionar cliente').queryByText(message)).not.toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: 'Novo cliente' }))
+    expect(modal('Novo cliente').queryByText(message)).not.toBeInTheDocument()
   })
 
   it('ao editar', async () => {
@@ -206,13 +205,13 @@ describe('item 18: peças com o mesmo nome', () => {
       'GET /api/products': [product({ parts })],
       'GET /api/productionSchedules': [schedule({ parts })],
     })
-    renderPage(<Production />)
+    const { unmount } = renderPage(<Production />)
     const user = userEvent.setup()
 
     await user.click(await screen.findByRole('button', { name: 'Ver peças' }))
-    await user.click(screen.getByRole('button', { name: 'Ver catálogo' }))
-    const catalog = screen.getByText('Produtos e peças').closest<HTMLElement>('div.relative')!
-    await user.click(await within(catalog).findByRole('button', { name: 'Ver peças' }))
+    unmount()
+    renderPage(<Products />)
+    await user.click(await screen.findByRole('button', { name: 'Ver peças' }))
 
     expect(errors.mock.calls.filter(([text]) => String(text).includes('same key'))).toEqual([])
   })

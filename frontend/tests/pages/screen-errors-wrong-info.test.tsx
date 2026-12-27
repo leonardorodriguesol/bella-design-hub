@@ -2,6 +2,7 @@ import { QueryClientProvider } from '@tanstack/react-query'
 import { act, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import type { ReactElement } from 'react'
+import { MemoryRouter } from 'react-router-dom'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 import { queryClient } from '../../src/lib/queryClient'
@@ -10,10 +11,11 @@ import { Expenses } from '../../src/pages/expenses'
 import { Finance } from '../../src/pages/finance'
 import { Orders } from '../../src/pages/orders'
 import { Production } from '../../src/pages/production'
+import { Products } from '../../src/pages/products'
 import { ServiceOrders } from '../../src/pages/service-orders'
-import { customer, expense, fakeApi, order, product, refuse, renderPage, schedule, setNow } from './fake-api'
+import { customer, expense, fakeApi, order, product, refuse, renderPage, renderRoutes, schedule, setNow } from './fake-api'
 
-const rowOf = async (text: string) => (await screen.findByText(text, { selector: 'td' })).closest('tr')!
+const rowOf = async (text: string) => (await screen.findByText(text, { selector: 'td, td *' })).closest('tr')!
 
 afterEach(() => {
   vi.useRealTimers()
@@ -25,8 +27,10 @@ describe('item 5: pedido cancelado', () => {
     fakeApi({ 'GET /api/customers': [customer], 'GET /api/orders': [order({ status: 4, deliveryDate: '2026-02-01' })] })
     renderPage(<Orders />)
 
-    await userEvent.setup().click(within(await rowOf('PED-1')).getByRole('button', { name: 'Detalhes' }))
-    const card = within(screen.getByText('Status atual').parentElement!.parentElement!)
+    const user = userEvent.setup()
+    await user.click(within(await rowOf('PED-1')).getByRole('button', { name: 'Mais opções' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Detalhes' }))
+    const card = within(screen.getByRole('dialog'))
 
     expect(card.getAllByText('Cancelado').length).toBeGreaterThan(0)
     for (const step of ['Pendente', 'Produção', 'Enviado', 'Entregue', 'Atrasado']) {
@@ -97,12 +101,13 @@ describe('item 8: contador com o filtro Atrasado', () => {
         order({ id: 'o3', code: 'FUTURO', deliveryDate: '2026-02-20' }),
       ],
     })
-    renderPage(<Orders />)
+    renderRoutes('/orders')
     await rowOf('ATRASADO')
 
-    await userEvent.setup().selectOptions(screen.getByLabelText('Status'), 'Overdue')
+    const tabs = within(screen.getByRole('group', { name: 'Filtrar por status' }))
+    await userEvent.setup().click(tabs.getByRole('button', { name: /^Atrasados\s*1$/ }))
 
-    expect(screen.getByText(/pedido\(s\)/)).toHaveTextContent(/^1 pedido\(s\)/)
+    expect(screen.getByRole('heading', { level: 1 }).parentElement).toHaveTextContent(/1 pedido$/)
   })
 })
 
@@ -112,7 +117,7 @@ describe('item 9: telas desatualizadas depois de editar', () => {
   })
 
   // usa o cliente de cache do programa, que considera os dados novos por 30 s
-  const show = (page: ReactElement) => render(<QueryClientProvider client={queryClient}>{page}</QueryClientProvider>)
+  const show = (page: ReactElement) => render(<MemoryRouter><QueryClientProvider client={queryClient}>{page}</QueryClientProvider></MemoryRouter>)
 
   it('as OS mostram os dados atuais depois de editar um pedido', async () => {
     let code = 'PED-1'
@@ -150,7 +155,7 @@ describe('item 9: telas desatualizadas depois de editar', () => {
     orders.unmount()
 
     show(<ServiceOrders />)
-    expect(await screen.findByText('PED-1-NOVO', { selector: 'td' })).toBeInTheDocument()
+    expect(await screen.findByText('PED-1-NOVO', { selector: 'td, td *' })).toBeInTheDocument()
   })
 
   it('as OS mostram o nome atual depois de editar um cliente', async () => {
@@ -178,7 +183,7 @@ describe('item 9: telas desatualizadas depois de editar', () => {
     const user = userEvent.setup()
 
     const first = show(<ServiceOrders />)
-    await screen.findByText('Amanda', { selector: 'td' })
+    await screen.findByText('Amanda', { selector: 'td, td *' })
     first.unmount()
 
     const customers = show(<Customers />)
@@ -193,7 +198,7 @@ describe('item 9: telas desatualizadas depois de editar', () => {
     customers.unmount()
 
     show(<ServiceOrders />)
-    expect(await screen.findByText('Beatriz', { selector: 'td' })).toBeInTheDocument()
+    expect(await screen.findByText('Beatriz', { selector: 'td, td *' })).toBeInTheDocument()
     // a coluna vem da lista de clientes; a impressão também usa o cliente que vem na OS
     await waitFor(() => expect(sent.filter((r) => r.method === 'GET' && r.url === '/api/serviceOrders')).toHaveLength(2))
   })
@@ -208,19 +213,23 @@ describe('item 9: telas desatualizadas depois de editar', () => {
         return product({ name })
       },
     })
-    show(<Production />)
     const user = userEvent.setup()
+    const plan = show(<Production />)
     await screen.findByRole('button', { name: 'Ver peças' })
+    plan.unmount()
 
-    await user.click(screen.getByRole('button', { name: 'Ver catálogo' }))
+    const catalog = show(<Products />)
     await user.click(await screen.findByRole('button', { name: 'Editar produto' }))
     await user.clear(screen.getByLabelText('Nome*'))
     await user.type(screen.getByLabelText('Nome*'), 'Armário alto')
     await user.click(screen.getByRole('button', { name: 'Salvar produto' }))
     await screen.findByText('Produto atualizado com sucesso!')
 
-    const plan = screen.getByText('Produção do dia').closest('section')!
-    await waitFor(() => expect(within(plan).getByRole('heading', { level: 4 })).toHaveTextContent('Armário alto'))
+    catalog.unmount()
+
+    show(<Production />)
+    const dayProducts = screen.getByRole('region', { name: 'Produtos do dia' })
+    await waitFor(() => expect(within(dayProducts).getByText('Armário alto')).toBeInTheDocument())
   })
 })
 
@@ -273,15 +282,15 @@ describe('item 11: mensagem nova dura o tempo dela', () => {
   }
 
   it.each([
-    ['clientes', <Customers />, { 'GET /api/customers': [customer] }, 'Excluir', 'Cliente removido com sucesso!'],
-    ['pedidos', <Orders />, { 'GET /api/orders': [order()] }, 'Excluir', 'Pedido removido com sucesso!'],
-    ['despesas', <Expenses />, { 'GET /api/expenses': [expense()] }, 'Excluir', 'Despesa removida com sucesso!'],
+    ['clientes', <Customers />, { 'GET /api/customers': [customer] }, 'Mais opções', 'Cliente removido com sucesso!'],
+    ['pedidos', <Orders />, { 'GET /api/orders': [order()] }, 'Mais opções', 'Pedido removido com sucesso!'],
+    ['despesas', <Expenses />, { 'GET /api/expenses': [expense()] }, 'Mais opções', 'Despesa removida com sucesso!'],
     ['produção', <Production />, { 'GET /api/productionSchedules': [schedule()] }, 'Remover do plano', 'Planejamento removido!'],
     [
       'ordens de serviço',
       <ServiceOrders />,
       { 'GET /api/serviceOrders': [serviceOrder] },
-      'Excluir',
+      'Mais opções',
       'Ordem de serviço excluída com sucesso!',
     ],
   ])('%s', async (_name, page, routes, button, message) => {
@@ -289,10 +298,16 @@ describe('item 11: mensagem nova dura o tempo dela', () => {
     renderPage(page)
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
-    await user.click(await screen.findByRole('button', { name: button }))
+    // menos na produção, o Excluir fica no menu da linha
+    const remove = async () => {
+      await user.click(await screen.findByRole('button', { name: button }))
+      if (button === 'Mais opções') await user.click(screen.getByRole('menuitem', { name: 'Excluir' }))
+    }
+
+    await remove()
     await screen.findByText(message)
     await act(() => vi.advanceTimersByTimeAsync(3000))
-    await user.click(screen.getByRole('button', { name: button }))
+    await remove()
     await act(() => vi.advanceTimersByTimeAsync(1500))
 
     expect(screen.getByText(message)).toBeInTheDocument()

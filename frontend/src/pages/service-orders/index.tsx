@@ -1,13 +1,28 @@
-import { Fragment, useEffect, useMemo, useRef, useState } from 'react'
+import { Fragment, useEffect, useMemo, useState } from 'react'
 
 import { ServiceOrderForm, type ServiceOrderFormValues } from '../../components/serviceOrders/ServiceOrderForm'
+import { Button } from '../../components/ui/Button'
+import { Detail } from '../../components/ui/Detail'
+import { EmptyState } from '../../components/ui/EmptyState'
+import { Feedback } from '../../components/ui/Feedback'
 import { IconActionButton } from '../../components/ui/IconActionButton'
+import { EditIcon, EyeIcon, PlusIcon, PrintIcon, TrashIcon } from '../../components/ui/icons'
+import { Modal } from '../../components/ui/Modal'
+import { RowMenu } from '../../components/ui/RowMenu'
+import { SearchField } from '../../components/ui/SearchField'
+import { SidePanel } from '../../components/ui/SidePanel'
+import { Table } from '../../components/ui/Table'
+import { useAddressShortcut } from '../../hooks/useAddressShortcut'
 import { useCustomers } from '../../hooks/useCustomers'
+import { useFeedback } from '../../hooks/useFeedback'
 import { useOrders } from '../../hooks/useOrders'
+import { usePageSummary } from '../../hooks/usePageSummary'
 import { useServiceOrderMutations } from '../../hooks/useServiceOrderMutations'
 import { useServiceOrders } from '../../hooks/useServiceOrders'
 import { formatCalendarDate } from '../../lib/dates'
 import { getHttpErrorMessage } from '../../lib/httpClient'
+import { formatCurrency } from '../../lib/money'
+import { countLabel, matchesSearch } from '../../lib/text'
 import type { Customer } from '../../types/customer'
 import type { Order } from '../../types/order'
 import type { ServiceOrder } from '../../types/serviceOrder'
@@ -23,11 +38,7 @@ type PrintableLineItem = PrintableItem & {
   kind: 'Produto' | 'Serviço'
 }
 
-const formatCurrency = (value: number) =>
-  value.toLocaleString('pt-BR', {
-    style: 'currency',
-    currency: 'BRL',
-  })
+const columns = [{ label: 'Cliente' }, { label: 'Data' }, { label: 'Responsável' }, { label: 'Ações' }]
 
 const getPrintableProductItems = (serviceOrder: ServiceOrder | null, orderMap: Map<string, Order>): PrintableItem[] => {
   if (!serviceOrder) return []
@@ -74,11 +85,16 @@ export const ServiceOrders = () => {
   const [selectedOrder, setSelectedOrder] = useState<ServiceOrder | null>(null)
   const [orderForPrint, setOrderForPrint] = useState<ServiceOrder | null>(null)
   const [createError, setCreateError] = useState<string | null>(null)
-  const [feedback, setFeedback] = useState<string | null>(null)
-  const [feedbackType, setFeedbackType] = useState<'success' | 'error'>('success')
+  const [search, setSearch] = useState('')
+  // o aviso da página fica atrás do painel de detalhes
+  const [detailsError, setDetailsError] = useState<string | null>(null)
+  const { feedback, showMessage } = useFeedback()
+  // pedido que veio no endereço, até o formulário ser fechado ou salvo
+  const requestedOrderId = useAddressShortcut('order')
+  const [requestDone, setRequestDone] = useState(!requestedOrderId)
 
-  const { data: customers } = useCustomers()
-  const { data: ordersData } = useOrders()
+  const { data: customers, error: customersError, isFetching: customersFetching } = useCustomers()
+  const { data: ordersData, error: ordersError, isFetching: ordersFetching } = useOrders()
   const { data: serviceOrders, isLoading, error } = useServiceOrders()
   const {
     create: createServiceOrder,
@@ -152,31 +168,41 @@ export const ServiceOrders = () => {
     return text
   }
 
-  const feedbackTimer = useRef<number>(undefined)
-
-  const showMessage = (message: string, type: 'success' | 'error' = 'success') => {
-    setFeedback(message)
-    setFeedbackType(type)
-    window.clearTimeout(feedbackTimer.current)
-    feedbackTimer.current = window.setTimeout(() => setFeedback(null), 4000)
-  }
+  const requestedOrder =
+    !requestDone && customers ? ordersData?.find((order) => order.id === requestedOrderId && order.customerId in customerMap) : undefined
+  const requestError = requestDone || requestedOrder
+    ? null
+    : customersError || ordersError
+      ? 'Não foi possível carregar o pedido para gerar a ordem de serviço.'
+      : customers && ordersData && !customersFetching && !ordersFetching
+        ? 'O pedido escolhido não foi encontrado. Escolha outro em Nova ordem de serviço.'
+        : null
+  const isFormOpen = isCreateOpen || Boolean(requestedOrder)
 
   const openCreateModal = () => {
+    setRequestDone(true)
     setCreateError(null)
     setEditingOrder(null)
     setIsCreateOpen(true)
   }
 
   const openEditModal = (serviceOrder: ServiceOrder) => {
+    setRequestDone(true)
     setCreateError(null)
     setEditingOrder(serviceOrder)
     setIsCreateOpen(true)
   }
 
   const closeFormModal = () => {
+    setRequestDone(true)
     setCreateError(null)
     setEditingOrder(null)
     setIsCreateOpen(false)
+  }
+
+  const openDetails = (serviceOrder: ServiceOrder) => {
+    setDetailsError(null)
+    setSelectedOrder(serviceOrder)
   }
 
   const handlePrint = (serviceOrder: ServiceOrder) => {
@@ -242,6 +268,7 @@ export const ServiceOrders = () => {
       `Deseja excluir a ordem de serviço ${serviceOrder.order?.code ?? serviceOrder.id.slice(0, 8)}?`,
     )
     if (!shouldDelete) return
+    setDetailsError(null)
 
     try {
       await removeServiceOrder.mutateAsync(serviceOrder.id)
@@ -255,14 +282,20 @@ export const ServiceOrders = () => {
       }
     } catch (err) {
       const message = getHttpErrorMessage(err, 'Erro ao excluir ordem de serviço.')
+      setDetailsError(message)
       showMessage(message, 'error')
     }
   }
 
-  const displayedOrders = serviceOrders ?? []
-  const showEmptyState = !isLoading && !error && displayedOrders.length === 0
+  const displayedOrders = (serviceOrders ?? []).filter((serviceOrder) =>
+    matchesSearch(search, customerMap[serviceOrder.customerId], serviceOrder.order?.code),
+  )
+  usePageSummary(serviceOrders && !error ? countLabel(serviceOrders.length, 'ordem', 'ordens') : null)
+  // textos, e não o pedido: recarregar a lista criaria outro objeto e apagaria a digitação
+  const requestedId = requestedOrder?.id
+  const requestedCustomerId = requestedOrder?.customerId
   const formDefaultValues = useMemo<Partial<ServiceOrderFormValues> | undefined>(() => {
-    if (!editingOrder) return undefined
+    if (!editingOrder) return requestedId ? { customerId: requestedCustomerId, orderId: requestedId } : undefined
 
     return {
       customerId: editingOrder.customerId,
@@ -278,324 +311,158 @@ export const ServiceOrders = () => {
           unitPrice: Number(item.unitPrice ?? 0),
         })),
     }
-  }, [editingOrder])
+  }, [editingOrder, requestedCustomerId, requestedId])
   const isSubmittingForm = createServiceOrder.isPending || updateServiceOrder.isPending
+
+  const message = isLoading ? (
+    'Carregando ordens de serviço...'
+  ) : error ? (
+    <span className="text-red-700">Não foi possível carregar as ordens de serviço.</span>
+  ) : !serviceOrders?.length ? (
+    <EmptyState title="Nenhuma ordem de serviço cadastrada." text="Ela é gerada a partir de um pedido, para a entrega ou a instalação." />
+  ) : displayedOrders.length === 0 ? (
+    `Nenhuma ordem de serviço encontrada para "${search.trim()}".`
+  ) : null
 
   return (
     <>
-      <section className="mx-auto max-w-6xl space-y-6 screen-only">
-        <header className="rounded-3xl border border-brand-100 bg-white/95 p-6 text-brand-700 shadow-sm">
-          <div className="flex flex-col gap-5 md:flex-row md:items-end md:justify-between">
-            <div className="space-y-2">
-              <p className="text-sm uppercase tracking-[0.3em] text-brand-400">Ordens de serviço</p>
-              <h2 className="text-3xl font-semibold text-brand-800">Entregas e instalações</h2>
-              <p className="text-sm text-brand-500">
-                Ordens geradas a partir dos pedidos para organizar execução e impressão.
-              </p>
-              <p className="text-xs text-brand-400">
-                {isLoading ? 'Carregando ordens...' : `${displayedOrders.length.toLocaleString('pt-BR')} ordem(ns) registrada(s)`}
-              </p>
-            </div>
+      <section className="mx-auto max-w-6xl space-y-5 screen-only">
+        <div className="flex items-center justify-between gap-4">
+          <SearchField label="Buscar cliente ou pedido" value={search} onChange={setSearch} />
+          <Button onClick={openCreateModal} disabled={!ordersForForm.length}>
+            <PlusIcon />
+            Nova ordem de serviço
+          </Button>
+        </div>
+        {ordersData?.length === 0 && <p className="text-sm text-brand-800">Cadastre pedidos para gerar ordens de serviço.</p>}
 
-            <IconActionButton
-              label="Gerar ordem de serviço"
-              variant="primary"
-              onClick={openCreateModal}
-              disabled={!ordersForForm.length}
-            >
-              <svg viewBox="0 0 24 24" className="h-4 w-4" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round">
-                <path d="M12 5v14M5 12h14" />
-              </svg>
-            </IconActionButton>
-          </div>
-          {!ordersForForm.length && <p className="text-xs text-brand-400">Cadastre pedidos para gerar ordens de serviço.</p>}
-        </header>
-
-        {feedback && (
-          <div
-            className={`rounded-2xl border px-4 py-3 text-sm ${
-              feedbackType === 'success'
-                ? 'border-brand-200 bg-brand-50 text-brand-700'
-                : 'border-red-200 bg-red-50 text-red-600'
-            }`}
-          >
-            {feedback}
-          </div>
+        <Feedback message={feedback} />
+        {requestError && (
+          <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+            {requestError}
+          </p>
         )}
 
-        <div className="rounded-2xl border border-brand-100 bg-white/95 shadow-sm">
-          <table className="w-full min-w-[700px] border-collapse text-left text-sm text-brand-700">
-            <thead>
-              <tr className="border-b border-brand-100 text-xs uppercase tracking-wide text-brand-400">
-                <th className="px-6 py-4">Pedido</th>
-                <th className="px-6 py-4">Cliente</th>
-                <th className="px-6 py-4">Data</th>
-                <th className="px-6 py-4">Responsável</th>
-                <th className="px-6 py-4 text-right">Ações</th>
-              </tr>
-            </thead>
-            <tbody>
-              {isLoading && (
-                <tr>
-                  <td className="px-6 py-6 text-brand-500" colSpan={5}>
-                    Carregando ordens de serviço...
-                  </td>
-                </tr>
-              )}
-
-              {error && (
-                <tr>
-                  <td className="px-6 py-6 text-brand-600" colSpan={5}>
-                    Não foi possível carregar as ordens de serviço.
-                  </td>
-                </tr>
-              )}
-
-              {showEmptyState && (
-                <tr>
-                  <td className="px-6 py-6 text-brand-500" colSpan={5}>
-                    Nenhuma ordem de serviço encontrada.
-                  </td>
-                </tr>
-              )}
-
-              {!isLoading && !error &&
-                displayedOrders.map((serviceOrder) => {
-                  return (
-                    <tr key={serviceOrder.id} className="border-t border-brand-100">
-                      <td className="px-6 py-4 text-sm font-semibold text-brand-800">{serviceOrder.order?.code ?? '—'}</td>
-                      <td className="px-6 py-4 text-brand-600">{customerMap[serviceOrder.customerId] ?? '—'}</td>
-                      <td className="px-6 py-4 text-brand-600">{formatCalendarDate(serviceOrder.scheduledDate)}</td>
-                      <td className="px-6 py-4 text-brand-600">{serviceOrder.responsible ?? 'Não informado'}</td>
-                      <td className="px-6 py-4 text-right text-sm">
-                        <div className="flex justify-end gap-2 flex-wrap">
-                          <IconActionButton label="Ver detalhes" onClick={() => setSelectedOrder(serviceOrder)}>
-                            <svg
-                              viewBox="0 0 24 24"
-                              className="h-4 w-4"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="1.8"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            >
-                              <path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z" />
-                              <circle cx="12" cy="12" r="3" />
-                            </svg>
-                          </IconActionButton>
-                          <IconActionButton label="Editar" onClick={() => openEditModal(serviceOrder)}>
-                            <svg
-                              viewBox="0 0 24 24"
-                              className="h-4 w-4"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="1.8"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            >
-                              <path d="M3 21h4l11-11a2.121 2.121 0 0 0-3-3L4 18v3z" />
-                              <path d="m14.5 5.5 3 3" />
-                            </svg>
-                          </IconActionButton>
-                          <IconActionButton label="Imprimir" onClick={() => handlePrint(serviceOrder)}>
-                            <svg
-                              viewBox="0 0 24 24"
-                              className="h-4 w-4"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="1.8"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            >
-                              <path d="M7 8V4h10v4" />
-                              <rect x="5" y="8" width="14" height="8" rx="2" />
-                              <path d="M7 14h10v6H7z" />
-                              <circle cx="17" cy="11" r="0.6" fill="currentColor" />
-                            </svg>
-                          </IconActionButton>
-                          <IconActionButton
-                            label="Excluir"
-                            variant="danger"
-                            onClick={() => handleDelete(serviceOrder)}
-                            disabled={removeServiceOrder.isPending}
-                          >
-                            <svg
-                              viewBox="0 0 24 24"
-                              className="h-4 w-4"
-                              fill="none"
-                              stroke="currentColor"
-                              strokeWidth="1.8"
-                              strokeLinecap="round"
-                              strokeLinejoin="round"
-                            >
-                              <path d="M3 6h18" />
-                              <path d="M8 6V4h8v2" />
-                              <path d="M19 6l-1 14H6L5 6" />
-                              <path d="M10 11v6" />
-                              <path d="M14 11v6" />
-                            </svg>
-                          </IconActionButton>
-                        </div>
-                      </td>
-                    </tr>
-                  )
-                })}
-            </tbody>
-          </table>
-        </div>
-
-        {isCreateOpen && customers && (
-          <div className="overlay fixed inset-0 z-50 flex items-center justify-center bg-black/30 px-4">
-            <div className="max-h-[calc(100%-2rem)] w-full max-w-2xl overflow-y-auto rounded-3xl border border-brand-100 bg-white p-6 shadow-2xl">
-              <div className="mb-4 flex items-center justify-between">
-                <div>
-                  <p className="text-xs uppercase tracking-[0.4em] text-brand-400">{editingOrder ? 'Editar OS' : 'Nova OS'}</p>
-                  <h3 className="text-xl font-semibold text-brand-700">
-                    {editingOrder ? 'Editar ordem de serviço' : 'Gerar ordem de serviço'}
-                  </h3>
-                </div>
+        <Table columns={columns} message={message} minWidth="min-w-[600px]">
+          {displayedOrders.map((serviceOrder) => (
+            <tr key={serviceOrder.id}>
+              <td className="px-5 py-3">
                 <button
                   type="button"
-                  className="text-sm font-semibold text-brand-500 hover:text-brand-700"
-                  onClick={closeFormModal}
+                  className="text-left font-semibold hover:underline"
+                  onClick={() => openDetails(serviceOrder)}
                 >
-                  Fechar
+                  {customerMap[serviceOrder.customerId] ?? '—'}
                 </button>
-              </div>
-
-              {createError && (
-                <div className="mb-4 rounded-2xl border border-red-200 bg-red-50 px-4 py-2 text-sm text-red-600">
-                  {createError}
+                <p className="text-brand-800">{serviceOrder.order?.code ?? '—'}</p>
+              </td>
+              <td className="px-5 py-3">{formatCalendarDate(serviceOrder.scheduledDate)}</td>
+              <td className="px-5 py-3">{serviceOrder.responsible ?? 'Não informado'}</td>
+              <td className="px-5 py-3">
+                <div className="flex justify-end gap-1">
+                  <IconActionButton label="Imprimir" onClick={() => handlePrint(serviceOrder)}>
+                    <PrintIcon />
+                  </IconActionButton>
+                  <IconActionButton label="Editar" onClick={() => openEditModal(serviceOrder)}>
+                    <EditIcon />
+                  </IconActionButton>
+                  <RowMenu
+                    items={[
+                      { label: 'Detalhes', icon: <EyeIcon />, onSelect: () => openDetails(serviceOrder) },
+                      {
+                        label: 'Excluir',
+                        icon: <TrashIcon />,
+                        danger: true,
+                        disabled: removeServiceOrder.isPending,
+                        onSelect: () => handleDelete(serviceOrder),
+                      },
+                    ]}
+                  />
                 </div>
-              )}
+              </td>
+            </tr>
+          ))}
+        </Table>
 
-              <ServiceOrderForm
-                customers={customers.map((customer) => ({ id: customer.id, name: customer.name }))}
-                orders={ordersForForm}
-                defaultValues={formDefaultValues}
-                onSubmit={handleSubmitForm}
-                isSubmitting={isSubmittingForm}
-                isEditing={Boolean(editingOrder)}
-              />
-            </div>
-          </div>
+        {isFormOpen && customers && (
+          <Modal
+            title={editingOrder ? 'Editar ordem de serviço' : 'Nova ordem de serviço'}
+            error={createError}
+            onClose={closeFormModal}
+          >
+            <ServiceOrderForm
+              customers={customers.map((customer) => ({ id: customer.id, name: customer.name }))}
+              orders={ordersForForm}
+              defaultValues={formDefaultValues}
+              onSubmit={handleSubmitForm}
+              isSubmitting={isSubmittingForm}
+              isEditing={Boolean(editingOrder)}
+            />
+          </Modal>
         )}
       </section>
 
       {selectedOrder && (
-        <div className="screen-only overlay fixed inset-0 z-40 flex items-stretch justify-end bg-black/20">
-          <div className="w-full max-w-md space-y-6 overflow-y-auto border-l border-brand-100 bg-white/95 p-6 shadow-2xl">
-            <div className="flex items-start justify-between">
-              <div>
-                <p className="text-xs uppercase tracking-[0.4em] text-brand-400">Detalhes</p>
-                <h3 className="text-2xl font-semibold text-brand-700">{selectedOrder.order?.code ?? 'Ordem'}</h3>
-                <p className="text-sm text-brand-500">{customerMap[selectedOrder.customerId] ?? '—'}</p>
-              </div>
-              <div className="flex gap-2">
-                <IconActionButton label="Editar" onClick={() => openEditModal(selectedOrder)}>
-                  <svg
-                    viewBox="0 0 24 24"
-                    className="h-4 w-4"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M3 21h4l11-11a2.121 2.121 0 0 0-3-3L4 18v3z" />
-                    <path d="m14.5 5.5 3 3" />
-                  </svg>
-                </IconActionButton>
-                <IconActionButton label="Imprimir 2 vias" onClick={() => handlePrint(selectedOrder)}>
-                  <svg
-                    viewBox="0 0 24 24"
-                    className="h-4 w-4"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M7 8V4h10v4" />
-                    <rect x="5" y="8" width="14" height="8" rx="2" />
-                    <path d="M7 14h10v6H7z" />
-                    <circle cx="17" cy="11" r="0.6" fill="currentColor" />
-                  </svg>
-                </IconActionButton>
-                <IconActionButton
-                  label="Excluir"
-                  variant="danger"
-                  onClick={() => handleDelete(selectedOrder)}
-                  disabled={removeServiceOrder.isPending}
-                >
-                  <svg
-                    viewBox="0 0 24 24"
-                    className="h-4 w-4"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M3 6h18" />
-                    <path d="M8 6V4h8v2" />
-                    <path d="M19 6l-1 14H6L5 6" />
-                    <path d="M10 11v6" />
-                    <path d="M14 11v6" />
-                  </svg>
-                </IconActionButton>
-                <IconActionButton label="Fechar painel" onClick={() => setSelectedOrder(null)}>
-                  <svg
-                    viewBox="0 0 24 24"
-                    className="h-4 w-4"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="1.8"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="m6 6 12 12M18 6 6 18" />
-                  </svg>
-                </IconActionButton>
-              </div>
-            </div>
-
-            <div className="grid gap-4 rounded-2xl border border-brand-100 bg-white p-4 shadow-sm text-sm">
-              <div>
-                <p className="text-brand-400">Data programada</p>
-                <p className="text-brand-700">{formatCalendarDate(selectedOrder.scheduledDate)}</p>
-              </div>
-              <div>
-                <p className="text-brand-400">Responsável</p>
-                <p className="text-brand-700">{selectedOrder.responsible ?? 'Não informado'}</p>
-              </div>
-            </div>
-
-            {normalizeText(selectedOrder.notes) && (
-              <div className="rounded-2xl border border-brand-100 bg-white p-4 text-sm text-brand-600 shadow-sm">
-                <p className="text-sm font-semibold text-brand-700">Observações</p>
-                <p className="mt-2 whitespace-pre-line">{normalizeText(selectedOrder.notes)}</p>
-              </div>
-            )}
-
-            <div className="space-y-3 rounded-2xl border border-brand-100 bg-white p-4 shadow-sm">
-              <div className="flex items-center justify-between">
-                <h4 className="text-base font-semibold text-brand-700">Itens vinculados</h4>
-                <span className="text-sm text-brand-400">{selectedOrder.items.length} itens</span>
-              </div>
-              <div className="space-y-3">
-                {selectedOrder.items.map((item) => (
-                  <div key={item.id ?? item.description} className="rounded-xl border border-brand-50 bg-brand-50/60 p-3">
-                    <p className="text-sm font-semibold text-brand-700">{item.description}</p>
-                    <p className="mt-1 text-sm text-brand-500">Qtd: {item.quantity}</p>
-                    <p className="mt-1 text-sm text-brand-500">Valor unit.: {formatCurrency(Number(item.unitPrice ?? 0))}</p>
-                  </div>
-                ))}
-              </div>
-            </div>
+        <SidePanel
+          title={customerMap[selectedOrder.customerId] ?? '—'}
+          subtitle={selectedOrder.order?.code ?? 'Ordem de serviço'}
+          onClose={() => setSelectedOrder(null)}
+        >
+          <div className="flex flex-wrap gap-2">
+            <Button onClick={() => handlePrint(selectedOrder)}>
+              <PrintIcon />
+              Imprimir 2 vias
+            </Button>
+            <Button variant="secondary" onClick={() => openEditModal(selectedOrder)}>
+              <EditIcon className="h-4 w-4" />
+              Editar
+            </Button>
           </div>
-          <button className="flex-1" type="button" onClick={() => setSelectedOrder(null)} aria-label="Fechar detalhes" />
-        </div>
+
+          {detailsError && (
+            <p role="alert" className="rounded-xl border border-red-200 bg-red-50 px-4 py-3 text-sm text-red-700">
+              {detailsError}
+            </p>
+          )}
+
+          <div className="grid grid-cols-2 gap-4">
+            <Detail label="Data programada">{formatCalendarDate(selectedOrder.scheduledDate)}</Detail>
+            <Detail label="Responsável">{selectedOrder.responsible ?? 'Não informado'}</Detail>
+          </div>
+
+          {normalizeText(selectedOrder.notes) && (
+            <Detail label="Observações">
+              <p className="whitespace-pre-line">{normalizeText(selectedOrder.notes)}</p>
+            </Detail>
+          )}
+
+          <Table
+            columns={[
+              { label: 'Item' },
+              { label: 'Qtd.', align: 'right' },
+              { label: 'Valor unitário', align: 'right' },
+            ]}
+            message={selectedOrder.items.length === 0 ? 'Nenhum item vinculado.' : null}
+          >
+            {selectedOrder.items.map((item, index) => (
+              <tr key={item.id ?? index}>
+                <td className="px-5 py-3 font-semibold">{item.description}</td>
+                <td className="px-5 py-3 text-right">{item.quantity.toLocaleString('pt-BR')}</td>
+                <td className="whitespace-nowrap px-5 py-3 text-right">{formatCurrency(Number(item.unitPrice ?? 0))}</td>
+              </tr>
+            ))}
+          </Table>
+
+          <button
+            type="button"
+            className="mt-auto inline-flex items-center gap-2 self-start rounded-lg px-1 py-2 text-sm font-semibold text-red-700 hover:underline disabled:opacity-60"
+            onClick={() => handleDelete(selectedOrder)}
+            disabled={removeServiceOrder.isPending}
+          >
+            <TrashIcon />
+            Excluir ordem de serviço
+          </button>
+        </SidePanel>
       )}
 
       {orderForPrint && (

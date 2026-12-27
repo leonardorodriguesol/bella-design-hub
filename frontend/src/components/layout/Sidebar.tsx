@@ -1,92 +1,83 @@
 import { Link, NavLink } from 'react-router-dom'
 
+import house from '../../assets/logo-casinha.png'
+import logo from '../../assets/logo-bella-design.png'
+import { MenuIcon } from '../ui/icons'
+import { footerItems, menuGroups, type NavItem } from './navigation'
 import { UpdateNotice } from './UpdateNotice'
-
-const navItems = [
-  { label: 'Financeiro', to: '/finance' },
-  { label: 'Clientes', to: '/customers' },
-  { label: 'Pedidos', to: '/orders' },
-  { label: 'Ordens de serviço', to: '/service-orders' },
-  { label: 'Despesas', to: '/expenses' },
-  { label: 'Produção', to: '/production' },
-]
-
-const bottomItems = [
-  { label: 'Backup', to: '/backup' },
-  { label: 'Ajuda', to: '/help' },
-]
 
 type SidebarProps = {
   collapsed: boolean
   onToggle: () => void
 }
 
-const SidebarLink = ({ label, to, collapsed }: { label: string; to: string; collapsed: boolean }) => (
+const itemClasses = (collapsed: boolean) =>
+  `flex min-h-10 w-full items-center gap-3.5 rounded-xl text-left text-sm font-medium text-brand-900 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-brand-400 ${
+    collapsed ? 'justify-center' : 'px-3'
+  }`
+
+const SidebarLink = ({ item: { label, to, icon: Icon }, collapsed }: { item: NavItem; collapsed: boolean }) => (
   <NavLink
     to={to}
-    title={label}
+    end
+    title={collapsed ? label : undefined}
     className={({ isActive }) =>
-      [
-        'flex items-center rounded-xl text-sm font-medium transition text-left',
-        collapsed ? 'px-2 py-2 text-xs' : 'px-4 py-3',
-        isActive
-          ? 'bg-brand-100 text-brand-700 shadow-sm'
-          : 'text-brand-500 hover:bg-brand-50 hover:text-brand-800',
-      ].join(' ')
+      `${itemClasses(collapsed)} ${isActive ? 'bg-brand-100 font-semibold [&_svg]:text-brand-600' : 'hover:bg-brand-50 [&_svg]:text-brand-800'}`
     }
   >
-    {collapsed ? (
-      <>
-        <span aria-hidden>{label.slice(0, 1)}</span>
-        <span className="sr-only">{label}</span>
-      </>
-    ) : (
-      label
-    )}
+    <Icon />
+    <span className={collapsed ? 'sr-only' : ''}>{label}</span>
   </NavLink>
 )
 
 export const Sidebar = ({ collapsed, onToggle }: SidebarProps) => {
+  const toggleLabel = collapsed ? 'Expandir menu' : 'Recolher menu'
+
   return (
-    <aside
-      className={[
-        'flex h-screen flex-col overflow-y-auto border-r border-brand-100 bg-white/90 shadow-sm transition-all',
-        collapsed ? 'gap-3 px-2 py-4' : 'gap-5 px-4 py-6',
-      ].join(' ')}
-    >
-      <div className={`window-bar flex w-full items-center ${collapsed ? 'flex-col gap-2' : 'justify-between gap-3'}`}>
-        <Link to="/" className="group text-left" title="Ir para Home">
-          {collapsed ? (
-            <p className="text-lg font-semibold text-brand-800 transition group-hover:text-brand-600">BD</p>
-          ) : (
-            <>
-              <p className="text-[10px] uppercase tracking-[0.6em] text-brand-400 transition group-hover:text-brand-500">Hub</p>
-              <p className="text-lg font-semibold text-brand-800 transition group-hover:text-brand-600">Bella Design</p>
-            </>
-          )}
+    // branco sólido: é o fundo do logo
+    <aside className={`flex h-screen flex-col gap-4 overflow-y-auto [scrollbar-width:thin] border-r border-brand-100 bg-white pb-4 ${collapsed ? 'px-3' : 'px-3.5'}`}>
+      <div className={`window-bar flex shrink-0 pt-4 ${collapsed ? 'justify-center' : 'px-2.5'}`}>
+        <Link to="/" title="Ir para o Início">
+          <img src={collapsed ? house : logo} alt="Bella Design" className={collapsed ? 'w-10' : 'w-[135px]'} />
         </Link>
-        <button
-          type="button"
-          onClick={onToggle}
-          className="rounded-lg border border-brand-100 px-2 py-1 text-xs font-semibold uppercase tracking-[0.2em] text-brand-500 transition hover:bg-brand-50"
-          aria-label={collapsed ? 'Expandir menu lateral' : 'Recolher menu lateral'}
-        >
-          {collapsed ? '⟩' : '⟨'}
-        </button>
       </div>
 
-      <nav className="flex flex-1 flex-col gap-1.5">
-        {navItems.map((item) => (
-          <SidebarLink key={item.to} {...item} collapsed={collapsed} />
+      <nav aria-label="Telas" className="flex flex-1 flex-col gap-4">
+        {menuGroups.map((group, index) => (
+          <div
+            key={group.label ?? 'inicio'}
+            role={group.label ? 'group' : undefined}
+            aria-label={group.label}
+            className={`flex flex-col gap-1 ${collapsed && index > 0 ? 'border-t border-brand-100 pt-4' : ''}`}
+          >
+            {group.label && !collapsed && (
+              <p aria-hidden className="px-3 pb-1 text-xs font-semibold text-brand-700">
+                {group.label}
+              </p>
+            )}
+            {group.items.map((item) => (
+              <SidebarLink key={item.to} item={item} collapsed={collapsed} />
+            ))}
+          </div>
         ))}
       </nav>
 
       <UpdateNotice collapsed={collapsed} />
 
-      <nav aria-label="Backup e ajuda" className="flex flex-col gap-1.5 border-t border-brand-100 pt-3">
-        {bottomItems.map((item) => (
-          <SidebarLink key={item.to} {...item} collapsed={collapsed} />
+      <nav aria-label="Backup, ajuda e menu" className="flex shrink-0 flex-col gap-1 border-t border-brand-100 pt-3">
+        {footerItems.map((item) => (
+          <SidebarLink key={item.to} item={item} collapsed={collapsed} />
         ))}
+        <button
+          type="button"
+          title={collapsed ? toggleLabel : undefined}
+          aria-expanded={!collapsed}
+          className={`${itemClasses(collapsed)} hover:bg-brand-50 [&_svg]:text-brand-800`}
+          onClick={onToggle}
+        >
+          <MenuIcon />
+          <span className={collapsed ? 'sr-only' : ''}>{toggleLabel}</span>
+        </button>
       </nav>
     </aside>
   )

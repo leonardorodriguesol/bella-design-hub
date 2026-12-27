@@ -105,7 +105,7 @@ export const ServiceOrderForm = ({ customers, orders, defaultValues, onSubmit, i
   return (
     <form className="space-y-6" onSubmit={handleSubmit(handleFormSubmit)}>
       <div className="grid gap-4 md:grid-cols-2">
-        <label className="text-sm text-brand-600">
+        <label className="text-sm text-brand-800">
           <span className="mb-1 block font-semibold text-brand-700">Cliente*</span>
           <select
             className="w-full rounded-2xl border border-brand-100 px-4 py-2 text-sm text-brand-700 focus:border-brand-500 focus:outline-none"
@@ -121,7 +121,7 @@ export const ServiceOrderForm = ({ customers, orders, defaultValues, onSubmit, i
           {errors.customerId && <p className="text-xs text-red-600">{errors.customerId.message}</p>}
         </label>
 
-        <label className="text-sm text-brand-600">
+        <label className="text-sm text-brand-800">
           <span className="mb-1 block font-semibold text-brand-700">Pedido*</span>
           <select
             className="w-full rounded-2xl border border-brand-100 px-4 py-2 text-sm text-brand-700 focus:border-brand-500 focus:outline-none"
@@ -140,7 +140,7 @@ export const ServiceOrderForm = ({ customers, orders, defaultValues, onSubmit, i
       </div>
 
       {selectedOrder && (
-        <div className="rounded-2xl border border-brand-100 bg-brand-50/40 p-4 text-sm text-brand-600">
+        <div className="rounded-2xl border border-brand-100 bg-brand-50/40 p-4 text-sm text-brand-800">
           <p className="font-semibold text-brand-700">Resumo do pedido selecionado</p>
           <p className="mt-1">Código: {selectedOrder.code}</p>
           {selectedOrder.customerName && <p>Cliente: {selectedOrder.customerName}</p>}
@@ -148,7 +148,7 @@ export const ServiceOrderForm = ({ customers, orders, defaultValues, onSubmit, i
       )}
 
       <div className="grid gap-4 md:grid-cols-2">
-        <label className="text-sm text-brand-600">
+        <label className="text-sm text-brand-800">
           <span className="mb-1 block font-semibold text-brand-700">Data de execução*</span>
           <input
             type="date"
@@ -158,7 +158,7 @@ export const ServiceOrderForm = ({ customers, orders, defaultValues, onSubmit, i
           {errors.scheduledDate && <p className="text-xs text-red-600">{errors.scheduledDate.message}</p>}
         </label>
 
-        <label className="text-sm text-brand-600">
+        <label className="text-sm text-brand-800">
           <span className="mb-1 block font-semibold text-brand-700">Responsável</span>
           <input
             className="w-full rounded-2xl border border-brand-100 px-4 py-2 text-sm text-brand-700 focus:border-brand-500 focus:outline-none"
@@ -169,11 +169,11 @@ export const ServiceOrderForm = ({ customers, orders, defaultValues, onSubmit, i
         </label>
       </div>
 
-      <label className="text-sm text-brand-600">
+      <label className="text-sm text-brand-800">
         <span className="mb-1 block font-semibold text-brand-700">Observações</span>
         <textarea
           rows={4}
-          className="w-full rounded-2xl border border-brand-100 px-4 py-2 text-sm text-brand-700 placeholder:text-brand-300 focus:border-brand-500 focus:outline-none"
+          className="w-full rounded-2xl border border-brand-100 px-4 py-2 text-sm text-brand-700 placeholder:text-brand-800/60 focus:border-brand-500 focus:outline-none"
           placeholder="Detalhes relevantes para a entrega"
           {...register('notes')}
         />
@@ -184,11 +184,11 @@ export const ServiceOrderForm = ({ customers, orders, defaultValues, onSubmit, i
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm font-semibold text-brand-700">Serviços extras</p>
-            <p className="text-xs text-brand-400">Use para adicionar taxa de entrega, juros da máquina, etc.</p>
+            <p className="text-xs text-brand-700">Use para adicionar taxa de entrega, juros da máquina, etc.</p>
           </div>
           <button
             type="button"
-            className="rounded-full border border-brand-200 px-3 py-1 text-xs font-semibold text-brand-600 hover:bg-brand-50"
+            className="rounded-full border border-brand-200 px-3 py-1 text-xs font-semibold text-brand-800 hover:bg-brand-50"
             onClick={() => append({ description: '', quantity: 1, unitPrice: 0 })}
           >
             Adicionar serviço
@@ -203,7 +203,7 @@ export const ServiceOrderForm = ({ customers, orders, defaultValues, onSubmit, i
                 className="grid gap-3 rounded-2xl border border-brand-100 p-3 md:grid-cols-[2fr_120px_170px_auto]"
               >
                 <div>
-                  <label className="text-xs font-semibold text-brand-500">
+                  <label className="text-xs font-semibold text-brand-800">
                     Descrição
                     <input
                       className="mt-1 w-full rounded-2xl border border-brand-100 px-3 py-2 text-sm text-brand-700 focus:border-brand-500 focus:outline-none"
@@ -216,7 +216,7 @@ export const ServiceOrderForm = ({ customers, orders, defaultValues, onSubmit, i
                   )}
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-brand-500">
+                  <label className="text-xs font-semibold text-brand-800">
                     Quantidade
                     <input
                       type="number"
@@ -230,7 +230,7 @@ export const ServiceOrderForm = ({ customers, orders, defaultValues, onSubmit, i
                   )}
                 </div>
                 <div>
-                  <label className="text-xs font-semibold text-brand-500">
+                  <label className="text-xs font-semibold text-brand-800">
                     Valor unitário (R$)
                     <input
                       type="number"
@@ -257,13 +257,13 @@ export const ServiceOrderForm = ({ customers, orders, defaultValues, onSubmit, i
             ))}
           </div>
         ) : (
-          <p className="text-xs text-brand-400">Nenhum serviço extra adicionado.</p>
+          <p className="text-xs text-brand-700">Nenhum serviço extra adicionado.</p>
         )}
       </div>
 
       <button
         type="submit"
-        className="w-full rounded-2xl bg-brand-500 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-400 disabled:opacity-60"
+        className="w-full rounded-2xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-60"
         disabled={isSubmitting}
       >
         {isEditing

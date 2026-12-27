@@ -5,10 +5,12 @@ O Bella Design Hub organiza o dia a dia da marcenaria: clientes, pedidos, ordens
 - [Instalar e abrir](#instalar-e-abrir)
 - [Trazer os dados do sistema antigo](#trazer-os-dados-do-sistema-antigo)
 - [Primeiros passos](#primeiros-passos)
+- [Início](#início)
 - [Clientes](#clientes)
 - [Pedidos](#pedidos)
 - [Ordens de serviço](#ordens-de-serviço)
-- [Produção](#produção)
+- [Plano do dia](#plano-do-dia)
+- [Produtos](#produtos)
 - [Despesas](#despesas)
 - [Financeiro](#financeiro)
 - [Cópia de segurança](#cópia-de-segurança)
@@ -73,12 +75,14 @@ Não desinstale o sistema antigo nem o Docker Desktop, e não apague nada dentro
 
 ## Primeiros passos
 
-O menu fica à esquerda da tela. A ordem que funciona melhor para começar é esta:
+O menu fica à esquerda da tela, dividido em **Vendas**, **Oficina** e **Dinheiro**. Para ter mais espaço, clique em **Recolher menu**, no canto de baixo: ficam só os ícones, e o nome aparece ao passar o mouse.
+
+A ordem que funciona melhor para começar é esta:
 
 1. Em **Clientes**, cadastre quem está comprando.
-2. Em **Produção**, cadastre os produtos que você fabrica, com as peças de cada um. Esse passo é opcional, mas preenche o preço sozinho no pedido e calcula as peças do dia.
+2. Em **Produtos**, cadastre os produtos que você fabrica, com as peças de cada um. Esse passo é opcional, mas preenche o preço sozinho no pedido e calcula as peças do dia.
 3. Em **Pedidos**, registre a venda.
-4. Em **Produção**, coloque os produtos no plano do dia em que serão fabricados.
+4. Em **Plano do dia**, coloque os produtos na data em que serão fabricados.
 5. Em **Ordens de serviço**, gere e imprima o documento da entrega ou instalação.
 6. Quando entregar, volte em **Pedidos** e mude o status para **Entregue**. Só assim a venda entra no **Financeiro**.
 7. Em **Despesas**, registre os gastos.
@@ -87,19 +91,31 @@ Os campos com asterisco (*) são obrigatórios. Passe o mouse sobre os botões d
 
 Este manual fica em **Ajuda**, no canto de baixo do menu, ou na tecla F1. Para aumentar ou diminuir as letras, use Ctrl e + ou Ctrl e -.
 
+## Início
+
+É a primeira tela do programa, com o trabalho do dia.
+
+- **Atalhos:** abrem um pedido novo, uma despesa nova ou a impressão do plano de hoje. O de imprimir só aparece quando há algo planejado.
+- **Contagens:** mostram quantos pedidos estão pendentes, em produção, enviados e atrasados. Clique em uma para ver a lista.
+- **Próximas entregas:** os cinco pedidos em aberto com a data de entrega mais próxima. Os atrasados vêm primeiro. Pedido sem data de entrega não aparece aqui.
+- **Ordem de serviço:** mostra **Pronta** ou **Gerar agora**, que já abre a OS com o pedido escolhido.
+- **Hoje na oficina:** os produtos do plano de hoje e quantas peças separar.
+
+Enquanto não houver nenhum pedido, a tela mostra **Comece por aqui**, com os três primeiros passos.
+
 ## Clientes
 
 ### Cadastrar
 
-1. Clique em **Adicionar cliente**.
+1. Clique em **Novo cliente**.
 2. Preencha o nome. E-mail, telefone e endereço são opcionais, mas saem impressos na ordem de serviço.
 3. Clique em **Salvar cliente**.
 
 ### Encontrar, corrigir e excluir
 
-- Para encontrar, digite parte do nome em **Filtrar por nome**.
+- Para encontrar, digite parte do nome em **Buscar por nome**.
 - Para corrigir, clique em **Editar** na linha do cliente.
-- Para excluir, clique em **Excluir**. Um cliente que tem pedido ou ordem de serviço não pode ser excluído.
+- Para excluir, clique em **Mais opções** (os três pontos) e em **Excluir**. Um cliente que tem pedido ou ordem de serviço não pode ser excluído.
 
 ## Pedidos
 
@@ -130,13 +146,14 @@ O pedido aparece como **Atrasado** a partir do dia seguinte à data de entrega, 
 
 ### Encontrar e conferir
 
-- Use os filtros **Cliente** e **Status**. O filtro de status também tem a opção **Atrasado**.
-- Clique em **Detalhes** para ver os itens, as datas e o andamento.
+- As abas separam os pedidos por status, e o número ao lado mostra quantos há em cada uma. Um pedido atrasado aparece na aba do status dele e também em **Atrasados**.
+- Para encontrar um pedido, digite o nome do cliente ou o código em **Buscar cliente ou código**. A busca vale dentro da aba escolhida.
+- Clique no nome do cliente para ver os itens, as datas, o telefone e o andamento. Ali também dá para gerar a ordem de serviço.
 
 ### Corrigir e excluir
 
 - Em **Editar**, dá para mudar a data, o status e os itens. O cliente não pode ser trocado: se foi escolhido errado, exclua o pedido e crie outro.
-- Um pedido que tem ordem de serviço não pode ser excluído. Exclua a ordem de serviço primeiro.
+- Para excluir, clique em **Mais opções** (os três pontos) e em **Excluir**. Um pedido que tem ordem de serviço não pode ser excluído. Exclua a ordem de serviço primeiro.
 
 ## Ordens de serviço
 
@@ -144,7 +161,11 @@ A ordem de serviço, ou OS, é o documento que acompanha a entrega ou a instala�
 
 ### Gerar
 
-1. Clique no botão **Gerar ordem de serviço**, no alto da tela.
+O jeito mais rápido é abrir o pedido, em **Pedidos**, e clicar em **Gerar ordem de serviço**: o cliente e o pedido já vêm escolhidos. Se o pedido já tem uma OS, o botão muda para **Ver ordens de serviço**.
+
+Pela tela **Ordens de serviço**:
+
+1. Clique em **Nova ordem de serviço**.
 2. Escolha o cliente e depois o pedido.
 3. Confira a **Data de execução** e, se quiser, informe o responsável e as observações.
 4. Em **Serviços extras**, clique em **Adicionar serviço** para incluir uma taxa de entrega, por exemplo.
@@ -161,39 +182,53 @@ Os produtos do pedido entram sozinhos na OS.
 
 Saem duas vias iguais, uma para o cliente e outra para a marcenaria, com linha de corte e espaço para assinatura. Se houver muitos itens, a impressão continua em outra página.
 
+### Encontrar, corrigir e excluir
+
+- Para encontrar, digite o nome do cliente ou o código do pedido em **Buscar cliente ou pedido**.
+- Para ver os itens e as observações, clique no nome do cliente.
+- Para corrigir, clique em **Editar** na linha da OS.
+- Para excluir, clique em **Mais opções** (os três pontos) e em **Excluir**.
+
 ### Se o pedido mudou depois
 
 A OS guarda os itens como estavam quando foi gerada. Se você alterou o pedido, abra a OS em **Editar** e clique em **Salvar alterações** para trazer os itens e preços atuais.
 
-## Produção
-
-### Cadastrar um produto
-
-1. Clique em **Cadastrar produto**.
-2. Informe o nome e o **Preço padrão**, que será sugerido nos pedidos.
-3. Em **Peças**, informe o nome, as medidas e a quantidade de cada peça **para fabricar uma unidade**. É preciso ter pelo menos uma peça.
-4. Clique em **Salvar produto**.
-
-Para ver, corrigir ou remover produtos, clique em **Ver catálogo**.
-
-- **Parou de vender um produto?** Edite e desmarque **Produto ativo para novos pedidos**. Ele some da lista ao criar pedidos, e os pedidos antigos continuam como estavam.
-- Um produto que está em algum plano de produção não pode ser removido.
+## Plano do dia
 
 ### Planejar o dia
 
-1. Escolha a data em **Data da produção**, no alto da tela.
-2. Em **Adicionar produção**, escolha o produto e a quantidade.
-3. Clique em **Adicionar ao plano**.
+1. Escolha a data no alto da tela. As setas mudam um dia, e **Hoje** volta para a data de hoje.
+2. Em **Adicionar ao plano**, escolha o produto e a quantidade.
+3. Clique em **Adicionar**.
 
-O sistema calcula as peças necessárias. Se você adicionar o mesmo produto de novo no mesmo dia, as quantidades são somadas.
+O sistema calcula as peças necessárias e mostra a soma do dia em **Peças para separar**. Se você adicionar o mesmo produto de novo no mesmo dia, as quantidades são somadas.
 
-- Clique em **Ver peças** para conferir as peças de um produto.
+- Clique em **Ver peças** para conferir só as peças de um produto.
 - Para tirar um produto do dia, clique em **Remover do plano**. Para diminuir a quantidade, remova e adicione de novo com o número certo.
 - Para consultar outro dia, mude a data.
 
 ### Imprimir o plano
 
 Clique em **Imprimir plano**. A folha traz os produtos do dia e a **Lista total de peças**, que soma as peças iguais. Peças com o mesmo nome e medidas diferentes ficam separadas.
+
+## Produtos
+
+É o catálogo do que você fabrica, com o preço e as peças de cada produto.
+
+### Cadastrar um produto
+
+1. Clique em **Novo produto**.
+2. Informe o nome e o **Preço padrão**, que será sugerido nos pedidos.
+3. Em **Peças**, informe o nome, as medidas e a quantidade de cada peça **para fabricar uma unidade**. É preciso ter pelo menos uma peça.
+4. Clique em **Salvar produto**.
+
+### Encontrar, corrigir e excluir
+
+- Para encontrar, digite parte do nome em **Buscar produto**.
+- Para ver as peças, clique no número da coluna **Peças**.
+- Para corrigir, clique em **Editar produto** na linha dele.
+- Para excluir, clique em **Mais opções** (os três pontos) e em **Remover produto**. Um produto que está em algum plano do dia não pode ser removido.
+- **Parou de vender um produto?** Edite e desmarque **Produto ativo para novos pedidos**. Ele aparece como **Inativo** e some da lista ao criar pedidos. Os pedidos antigos continuam como estavam.
 
 ## Despesas
 
@@ -203,14 +238,16 @@ Clique em **Imprimir plano**. A folha traz os produtos do dia e a **Lista total 
 
 As categorias são Materiais, Mão de obra, Logística, Utilidades e Outros.
 
-A tela mostra um mês por vez. Use **Mês** e **Categoria** para escolher o que ver; o total acompanha o filtro. Se uma despesa não aparece, confira se o mês está certo.
+A tela mostra um mês por vez. Use as setas para mudar de mês, ou clique no calendário para ir direto a outro. Em **Todas as categorias**, escolha uma para ver só ela; o total acompanha o filtro. Para excluir uma despesa, clique em **Mais opções** (os três pontos) e em **Excluir**. Se uma despesa não aparece, confira se o mês está certo.
 
 ## Financeiro
 
-Escolha o mês para ver o **Resultado**: o faturamento menos as despesas.
+Escolha o mês, pelas setas ou pelo calendário, para ver o **Resultado**: o faturamento menos as despesas. Ele fica verde quando sobra e vermelho quando falta.
 
 - **Faturamento:** soma dos pedidos com status **Entregue** e dos serviços extras das ordens de serviço deles. Vale o mês da **Data de entrega** do pedido. Se ele não tiver data de entrega, vale o dia em que foi criado.
 - **Despesas:** soma das despesas com data naquele mês.
+
+Embaixo, **Pedidos que entraram no mês** mostra de onde veio o faturamento. O total de cada pedido já inclui os serviços extras, e a linha diz quanto é deles. **Despesas por categoria** mostra em que você gastou.
 
 > **Dica:** se a entrega aconteceu em um mês diferente do combinado, corrija a **Data de entrega** ao marcar o pedido como Entregue. Assim a venda entra no mês certo.
 
@@ -265,7 +302,7 @@ O sistema não deixa excluir algo que está sendo usado, e a mensagem diz o moti
 
 - cliente com pedido ou ordem de serviço
 - pedido com ordem de serviço
-- produto em algum plano de produção
+- produto em algum plano do dia
 
 Se quiser mesmo excluir, apague antes o que está ligado a ele.
 

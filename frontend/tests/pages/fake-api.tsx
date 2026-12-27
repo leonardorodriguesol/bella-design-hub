@@ -1,9 +1,11 @@
 import { render } from '@testing-library/react'
 import { AxiosError, type AxiosResponse, type InternalAxiosRequestConfig } from 'axios'
 import type { ReactElement } from 'react'
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom'
 import { vi } from 'vitest'
 
 import { httpClient } from '../../src/lib/httpClient'
+import { router } from '../../src/routes'
 import { createQueryClientWrapper } from '../test-utils'
 
 // o erro das datas só aparece a oeste de Greenwich
@@ -39,7 +41,7 @@ export function fakeApi(routes: Record<string, unknown>) {
     sent.push({ method, url, body: typeof config.data === 'string' ? JSON.parse(config.data) : undefined })
 
     const route = routes[`${method} ${url}`]
-    const result = typeof route === 'function' ? (route as Handler)(config) : route
+    const result = typeof route === 'function' ? await (route as Handler)(config) : route
     const response: AxiosResponse = { data: result ?? [], status: 200, statusText: '', headers: {}, config }
 
     if (result instanceof Refusal) {
@@ -58,8 +60,16 @@ export function setNow(instant: string) {
   vi.setSystemTime(new Date(instant))
 }
 
-export function renderPage(page: ReactElement) {
-  return render(page, { wrapper: createQueryClientWrapper().Wrapper })
+/** Abre só a página, sem menu nem topo. */
+export function renderPage(page: ReactElement, path = '/') {
+  return render(<MemoryRouter initialEntries={[path]}>{page}</MemoryRouter>, { wrapper: createQueryClientWrapper().Wrapper })
+}
+
+/** Abre o programa inteiro no endereço, com menu, topo e as telas de verdade. */
+export function renderRoutes(path: string) {
+  const memoryRouter = createMemoryRouter(router.routes, { initialEntries: [path] })
+  render(<RouterProvider router={memoryRouter} />, { wrapper: createQueryClientWrapper().Wrapper })
+  return memoryRouter
 }
 
 export const customer = { id: 'c1', name: 'Amanda', createdAt: '2026-01-05T15:00:00.000Z' }

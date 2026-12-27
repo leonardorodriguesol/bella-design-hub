@@ -85,20 +85,20 @@ export const ProductForm = ({ defaultValues, onSubmit, isSubmitting }: ProductFo
   return (
     <form noValidate className="space-y-6" onSubmit={handleSubmit(handleFormSubmit)}>
       <div className="space-y-4">
-        <label className="text-sm text-brand-600">
+        <label className="text-sm text-brand-800">
           <span className="mb-1 block font-semibold text-brand-700">Nome*</span>
           <input
-            className="w-full rounded-2xl border border-brand-100 px-4 py-2 text-sm text-brand-700 placeholder:text-brand-300 focus:border-brand-500 focus:outline-none"
+            className="w-full rounded-2xl border border-brand-100 px-4 py-2 text-sm text-brand-700 placeholder:text-brand-800/60 focus:border-brand-500 focus:outline-none"
             placeholder="Ex.: Penteadeira Camarim"
             {...register('name')}
           />
           {errors.name && <p className="text-xs text-red-600">{errors.name.message}</p>}
         </label>
 
-        <label className="text-sm text-brand-600">
+        <label className="text-sm text-brand-800">
           <span className="mb-1 block font-semibold text-brand-700">Descrição</span>
           <textarea
-            className="w-full rounded-2xl border border-brand-100 px-4 py-2 text-sm text-brand-700 placeholder:text-brand-300 focus:border-brand-500 focus:outline-none"
+            className="w-full rounded-2xl border border-brand-100 px-4 py-2 text-sm text-brand-700 placeholder:text-brand-800/60 focus:border-brand-500 focus:outline-none"
             rows={3}
             placeholder="Detalhes opcionais"
             {...register('description')}
@@ -107,13 +107,13 @@ export const ProductForm = ({ defaultValues, onSubmit, isSubmitting }: ProductFo
         </label>
 
         <div className="grid gap-4 md:grid-cols-[200px_1fr]">
-          <label className="text-sm text-brand-600">
+          <label className="text-sm text-brand-800">
             <span className="mb-1 block font-semibold text-brand-700">Preço padrão*</span>
             <input
               type="number"
               step="0.01"
               min={0}
-              className="w-full rounded-2xl border border-brand-100 px-4 py-2 text-sm text-brand-700 placeholder:text-brand-300 focus:border-brand-500 focus:outline-none"
+              className="w-full rounded-2xl border border-brand-100 px-4 py-2 text-sm text-brand-700 placeholder:text-brand-800/60 focus:border-brand-500 focus:outline-none"
               placeholder="0,00"
               {...register('defaultSalePrice', { valueAsNumber: true })}
             />
@@ -123,7 +123,7 @@ export const ProductForm = ({ defaultValues, onSubmit, isSubmitting }: ProductFo
           <label className="flex items-center gap-2 rounded-2xl border border-brand-100 bg-brand-50/40 px-4 py-2 text-sm font-semibold text-brand-700">
             <input
               type="checkbox"
-              className="h-4 w-4 rounded border-brand-300 text-brand-500 focus:ring-brand-400"
+              className="h-4 w-4 rounded border-brand-300 text-brand-800 focus:ring-brand-400"
               {...register('isActive')}
             />
             Produto ativo para novos pedidos
@@ -135,11 +135,11 @@ export const ProductForm = ({ defaultValues, onSubmit, isSubmitting }: ProductFo
         <div className="flex items-center justify-between">
           <div>
             <p className="text-sm font-semibold text-brand-700">Peças*</p>
-            <p className="text-xs text-brand-500">Use as peças para calcular automaticamente os insumos da produção.</p>
+            <p className="text-xs text-brand-800">Use as peças para calcular automaticamente os insumos da produção.</p>
           </div>
           <button
             type="button"
-            className="rounded-full border border-brand-200 px-3 py-1 text-xs font-semibold text-brand-600 transition hover:bg-brand-50"
+            className="rounded-full border border-brand-200 px-3 py-1 text-xs font-semibold text-brand-800 transition hover:bg-brand-50"
             onClick={() => append({ name: '', measurements: '', quantity: 1 })}
           >
             + Adicionar peça
@@ -148,7 +148,7 @@ export const ProductForm = ({ defaultValues, onSubmit, isSubmitting }: ProductFo
 
         {fields.map((field, index) => (
           <div key={field.id} className="grid gap-3 rounded-2xl border border-brand-100 bg-brand-50/40 p-4 md:grid-cols-[1.4fr_1fr_120px_auto]">
-            <label className="text-sm text-brand-600">
+            <label className="text-sm text-brand-800">
               <span className="mb-1 block font-semibold text-brand-700">Nome</span>
               <input
                 className="w-full rounded-xl border border-brand-100 px-3 py-2 text-sm text-brand-700 focus:border-brand-500 focus:outline-none"
@@ -160,7 +160,7 @@ export const ProductForm = ({ defaultValues, onSubmit, isSubmitting }: ProductFo
               )}
             </label>
 
-            <label className="text-sm text-brand-600">
+            <label className="text-sm text-brand-800">
               <span className="mb-1 block font-semibold text-brand-700">Medidas</span>
               <input
                 className="w-full rounded-xl border border-brand-100 px-3 py-2 text-sm text-brand-700 focus:border-brand-500 focus:outline-none"
@@ -172,7 +172,7 @@ export const ProductForm = ({ defaultValues, onSubmit, isSubmitting }: ProductFo
               )}
             </label>
 
-            <label className="text-sm text-brand-600">
+            <label className="text-sm text-brand-800">
               <span className="mb-1 block font-semibold text-brand-700">Quantidade</span>
               <input
                 type="number"
@@ -203,7 +203,7 @@ export const ProductForm = ({ defaultValues, onSubmit, isSubmitting }: ProductFo
 
       <button
         type="submit"
-        className="w-full rounded-2xl bg-brand-500 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-400 disabled:opacity-60"
+        className="w-full rounded-2xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-60"
         disabled={isSubmitting}
       >
         {isSubmitting ? 'Salvando...' : 'Salvar produto'}

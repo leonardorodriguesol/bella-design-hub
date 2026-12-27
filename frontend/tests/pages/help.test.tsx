@@ -38,7 +38,7 @@ describe('menu lateral', () => {
 
   it('abre a ajuda e o backup pelo rodapé', async () => {
     openApp()
-    const footer = within(screen.getByRole('navigation', { name: 'Backup e ajuda' }))
+    const footer = within(screen.getByRole('navigation', { name: 'Backup, ajuda e menu' }))
 
     await userEvent.click(footer.getByRole('link', { name: 'Ajuda' }))
     expect(screen.getByRole('heading', { name: 'Manual do Bella Design Hub' })).toBeInTheDocument()

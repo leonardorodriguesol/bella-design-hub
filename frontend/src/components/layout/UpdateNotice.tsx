@@ -26,7 +26,7 @@ export const UpdateNotice = ({ collapsed }: { collapsed: boolean }) => {
         type="button"
         title={label}
         aria-label={label}
-        className="rounded-xl bg-brand-600 px-1 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-700"
+        className="shrink-0 rounded-xl bg-brand-600 px-1 py-2 text-xs font-semibold text-white shadow-sm transition hover:bg-brand-700"
         onClick={run}
         disabled={downloading}
       >
@@ -36,7 +36,7 @@ export const UpdateNotice = ({ collapsed }: { collapsed: boolean }) => {
   }
 
   return (
-    <section aria-label="Atualização" className="space-y-3 rounded-2xl bg-brand-600 p-4 text-white shadow-sm">
+    <section aria-label="Atualização" className="shrink-0 space-y-3 rounded-2xl bg-brand-600 p-4 text-white shadow-sm">
       <div role="status">
         <p className="text-sm font-semibold">{ready ? 'Atualização pronta' : 'Nova versão disponível'}</p>
         <p className="mt-0.5 text-xs text-white/90">

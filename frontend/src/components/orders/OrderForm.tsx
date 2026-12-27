@@ -99,7 +99,7 @@ export const OrderForm = ({
   return (
     <form noValidate className="space-y-6" onSubmit={handleSubmit(handleFormSubmit)}>
       <div className="grid gap-4 md:grid-cols-2">
-        <label className="text-sm text-brand-600">
+        <label className="text-sm text-brand-800">
           <span className="mb-1 block font-semibold text-brand-700">Cliente*</span>
           <select
             className="w-full rounded-xl border border-brand-100 px-4 py-2 text-sm text-brand-700 focus:border-brand-500 focus:outline-none"
@@ -114,14 +114,14 @@ export const OrderForm = ({
               </option>
             ))}
           </select>
-          {errors.customerId && <p className="text-xs text-brand-600">{errors.customerId.message}</p>}
+          {errors.customerId && <p className="text-xs text-red-700">{errors.customerId.message}</p>}
         </label>
 
         <div />
       </div>
 
       <div className="grid gap-4 md:grid-cols-2">
-        <label className="text-sm text-brand-600">
+        <label className="text-sm text-brand-800">
           <span className="mb-1 block font-semibold text-brand-700">Data de entrega</span>
           <input
             type="date"
@@ -131,7 +131,7 @@ export const OrderForm = ({
         </label>
 
         {showStatusField && (
-          <label className="text-sm text-brand-600">
+          <label className="text-sm text-brand-800">
             <span className="mb-1 block font-semibold text-brand-700">Status</span>
             <select
               className="w-full rounded-xl border border-brand-100 px-4 py-2 text-sm text-brand-700 focus:border-brand-500 focus:outline-none"
@@ -152,7 +152,7 @@ export const OrderForm = ({
           <h4 className="text-sm font-semibold text-brand-700">Itens</h4>
           <button
             type="button"
-            className="inline-flex items-center gap-1 rounded-xl border border-brand-200 px-3 py-1 text-xs font-semibold text-brand-600 hover:bg-brand-50"
+            className="inline-flex items-center gap-1 rounded-xl border border-brand-200 px-3 py-1 text-xs font-semibold text-brand-800 hover:bg-brand-50"
             onClick={() => append(defaultItem)}
           >
             + Adicionar item
@@ -161,7 +161,7 @@ export const OrderForm = ({
 
         {fields.map((field, index) => (
           <div key={field.id} className="grid gap-3 rounded-2xl border border-brand-100 p-4 md:grid-cols-5">
-            <label className="text-xs text-brand-500">
+            <label className="text-xs text-brand-800">
               <span className="mb-1 block font-semibold text-brand-700">Produto</span>
               <select
                 className="w-full rounded-xl border border-brand-100 px-3 py-2 text-sm text-brand-700 focus:border-brand-500 focus:outline-none"
@@ -180,19 +180,19 @@ export const OrderForm = ({
               </select>
             </label>
 
-            <label className="text-xs text-brand-500 md:col-span-2">
+            <label className="text-xs text-brand-800 md:col-span-2">
               <span className="mb-1 block font-semibold text-brand-700">Descrição</span>
               <input
-                className="w-full rounded-xl border border-brand-100 px-3 py-2 text-sm text-brand-700 placeholder:text-brand-200 focus:border-brand-500 focus:outline-none"
+                className="w-full rounded-xl border border-brand-100 px-3 py-2 text-sm text-brand-700 placeholder:text-brand-800/60 focus:border-brand-500 focus:outline-none"
                 {...register(`items.${index}.description` as const)}
                 placeholder="Mesa de jantar"
               />
               {errors.items?.[index]?.description && (
-                <p className="text-xs text-brand-600">{errors.items[index]?.description?.message}</p>
+                <p className="text-xs text-red-700">{errors.items[index]?.description?.message}</p>
               )}
             </label>
 
-            <label className="text-xs text-brand-500">
+            <label className="text-xs text-brand-800">
               <span className="mb-1 block font-semibold text-brand-700">Quantidade</span>
               <input
                 type="number"
@@ -201,11 +201,11 @@ export const OrderForm = ({
                 {...register(`items.${index}.quantity` as const, { valueAsNumber: true })}
               />
               {errors.items?.[index]?.quantity && (
-                <p className="text-xs text-brand-600">{errors.items[index]?.quantity?.message}</p>
+                <p className="text-xs text-red-700">{errors.items[index]?.quantity?.message}</p>
               )}
             </label>
 
-            <label className="text-xs text-brand-500">
+            <label className="text-xs text-brand-800">
               <span className="mb-1 block font-semibold text-brand-700">Valor unitário</span>
               <input
                 type="number"
@@ -215,14 +215,14 @@ export const OrderForm = ({
                 {...register(`items.${index}.unitPrice` as const, { valueAsNumber: true })}
               />
               {errors.items?.[index]?.unitPrice && (
-                <p className="text-xs text-brand-600">{errors.items[index]?.unitPrice?.message}</p>
+                <p className="text-xs text-red-700">{errors.items[index]?.unitPrice?.message}</p>
               )}
             </label>
 
             {fields.length > 1 && (
               <button
                 type="button"
-                className="mt-5 inline-flex items-center justify-center rounded-xl border border-brand-100 px-3 py-2 text-brand-500 transition hover:bg-brand-50"
+                className="mt-5 inline-flex items-center justify-center rounded-xl border border-brand-100 px-3 py-2 text-brand-800 transition hover:bg-brand-50"
                 onClick={() => remove(index)}
               >
                 Remover
@@ -232,13 +232,13 @@ export const OrderForm = ({
         ))}
 
         {typeof errors.items?.message === 'string' && (
-          <p className="text-xs text-brand-600">{errors.items.message}</p>
+          <p className="text-xs text-red-700">{errors.items.message}</p>
         )}
       </div>
 
       <button
         type="submit"
-        className="w-full rounded-2xl bg-brand-500 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-400 disabled:opacity-60"
+        className="w-full rounded-2xl bg-brand-600 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-700 disabled:opacity-60"
         disabled={isSubmitting}
       >
         {isSubmitting ? 'Salvando pedido...' : 'Salvar pedido'}
