@@ -185,7 +185,7 @@ export const OrderForm = ({
               <input
                 className="w-full rounded-xl border border-brand-100 px-3 py-2 text-sm text-brand-700 placeholder:text-brand-200 focus:border-brand-500 focus:outline-none"
                 {...register(`items.${index}.description` as const)}
-                placeholder="Convite floral"
+                placeholder="Mesa de jantar"
               />
               {errors.items?.[index]?.description && (
                 <p className="text-xs text-brand-600">{errors.items[index]?.description?.message}</p>

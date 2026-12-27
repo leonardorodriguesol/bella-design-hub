@@ -249,7 +249,7 @@ export const Production = () => {
 
             <div className="flex flex-col gap-3 md:items-end">
               <label className="flex flex-col text-xs uppercase tracking-[0.3em] text-brand-400 md:items-end">
-                <span>Histórico de produção</span>
+                <span>Data da produção</span>
                 <input
                   type="date"
                   className="mt-1 rounded-xl border border-brand-100 bg-white px-3 py-2 text-sm text-brand-700 focus:border-brand-500 focus:outline-none"
@@ -369,7 +369,7 @@ export const Production = () => {
         <section className="rounded-3xl border border-brand-100 bg-white/95 p-5 text-brand-700 shadow-sm">
           <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
             <div>
-              <h3 className="text-xl font-semibold text-brand-800">Plano de hoje</h3>
+              <h3 className="text-xl font-semibold text-brand-800">Produção do dia</h3>
               <p className="text-sm text-brand-500">Lista das produções confirmadas e das peças calculadas para o dia.</p>
             </div>
             <div className="flex flex-col gap-2 text-xs font-semibold text-brand-600 sm:flex-row sm:items-center sm:gap-3">

@@ -475,6 +475,7 @@ export const ServiceOrders = () => {
                 defaultValues={formDefaultValues}
                 onSubmit={handleSubmitForm}
                 isSubmitting={isSubmittingForm}
+                isEditing={Boolean(editingOrder)}
               />
             </div>
           </div>

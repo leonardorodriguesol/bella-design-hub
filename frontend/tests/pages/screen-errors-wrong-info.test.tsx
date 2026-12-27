@@ -219,7 +219,7 @@ describe('item 9: telas desatualizadas depois de editar', () => {
     await user.click(screen.getByRole('button', { name: 'Salvar produto' }))
     await screen.findByText('Produto atualizado com sucesso!')
 
-    const plan = screen.getByText('Plano de hoje').closest('section')!
+    const plan = screen.getByText('Produção do dia').closest('section')!
     await waitFor(() => expect(within(plan).getByRole('heading', { level: 4 })).toHaveTextContent('Armário alto'))
   })
 })

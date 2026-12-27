@@ -283,7 +283,7 @@ describe('item 2: a edição não volta sozinha aos valores antigos', () => {
 
     await user.click(within(await rowOf('PED-1')).getByRole('button', { name: 'Editar' }))
     await user.type(await screen.findByLabelText('Observações'), 'Texto novo')
-    await user.click(screen.getByRole('button', { name: 'Gerar OS' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }))
     await refused()
 
     expect(screen.getByLabelText('Observações')).toHaveValue('Texto novo')
@@ -347,7 +347,7 @@ describe('item 3: medidas das peças', () => {
     const print = () => document.querySelector<HTMLElement>('.print-only')!
 
     await user.click(await screen.findByRole('button', { name: 'Ver peças' }))
-    const plan = screen.getByText('Plano de hoje').closest('section')!
+    const plan = screen.getByText('Produção do dia').closest('section')!
     expect(plan).toHaveTextContent('50 cm')
     expect(print()).toHaveTextContent('50 cm')
 

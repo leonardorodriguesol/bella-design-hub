@@ -70,7 +70,7 @@ describe('Ordens de serviço (America/Sao_Paulo)', () => {
     ])
     expect(screen.getByLabelText(/Data de execução/)).toHaveValue('2026-02-01')
 
-    await user.click(screen.getByRole('button', { name: 'Gerar OS' }))
+    await user.click(screen.getByRole('button', { name: 'Salvar alterações' }))
     await waitFor(() => {
       const body = sent.find((r) => r.method === 'PUT')?.body
       expect(body?.scheduledDate).toBe('2026-02-01')

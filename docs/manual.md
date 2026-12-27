@@ -117,7 +117,7 @@ Saem duas vias iguais, uma para o cliente e outra para a marcenaria, com linha d
 
 ### Se o pedido mudou depois
 
-A OS guarda os itens como estavam quando foi gerada. Se você alterou o pedido, abra a OS em **Editar** e clique em **Gerar OS** para trazer os itens e preços atuais.
+A OS guarda os itens como estavam quando foi gerada. Se você alterou o pedido, abra a OS em **Editar** e clique em **Salvar alterações** para trazer os itens e preços atuais.
 
 ## Produção
 
@@ -135,7 +135,7 @@ Para ver, corrigir ou remover produtos, clique em **Ver catálogo**.
 
 ### Planejar o dia
 
-1. Escolha a data em **Histórico de produção**, no alto da tela.
+1. Escolha a data em **Data da produção**, no alto da tela.
 2. Em **Adicionar produção**, escolha o produto e a quantidade.
 3. Clique em **Adicionar ao plano**.
 

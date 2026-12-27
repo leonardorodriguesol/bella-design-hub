@@ -34,9 +34,10 @@ interface ServiceOrderFormProps {
   defaultValues?: Partial<ServiceOrderFormValues>
   onSubmit: (values: ServiceOrderFormValues) => Promise<boolean | void> | void
   isSubmitting?: boolean
+  isEditing?: boolean
 }
 
-export const ServiceOrderForm = ({ customers, orders, defaultValues, onSubmit, isSubmitting }: ServiceOrderFormProps) => {
+export const ServiceOrderForm = ({ customers, orders, defaultValues, onSubmit, isSubmitting, isEditing }: ServiceOrderFormProps) => {
   const initialDefaults = useMemo<ServiceOrderFormValues>(
     () => ({
       customerId: defaultValues?.customerId ?? '',
@@ -265,7 +266,9 @@ export const ServiceOrderForm = ({ customers, orders, defaultValues, onSubmit, i
         className="w-full rounded-2xl bg-brand-500 px-4 py-3 text-sm font-semibold text-white transition hover:bg-brand-400 disabled:opacity-60"
         disabled={isSubmitting}
       >
-        {isSubmitting ? 'Gerando ordem...' : 'Gerar OS'}
+        {isEditing
+          ? isSubmitting ? 'Salvando...' : 'Salvar alterações'
+          : isSubmitting ? 'Gerando ordem...' : 'Gerar OS'}
       </button>
     </form>
   )
