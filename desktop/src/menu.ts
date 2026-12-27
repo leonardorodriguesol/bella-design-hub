@@ -1,6 +1,11 @@
 import { app, Menu, type MenuItemConstructorOptions } from 'electron'
 
-export function setMenu() {
+interface MenuActions {
+  onExport: () => void
+  onRestore: () => void
+}
+
+export function setMenu({ onExport, onRestore }: MenuActions) {
   const view: MenuItemConstructorOptions[] = [
     { role: 'zoomIn', label: 'Aumentar zoom' },
     { role: 'zoomOut', label: 'Diminuir zoom' },
@@ -12,7 +17,15 @@ export function setMenu() {
 
   Menu.setApplicationMenu(
     Menu.buildFromTemplate([
-      { label: 'Arquivo', submenu: [{ role: 'quit', label: 'Sair' }] },
+      {
+        label: 'Arquivo',
+        submenu: [
+          { label: 'Exportar backup...', click: onExport },
+          { label: 'Restaurar backup...', click: onRestore },
+          { type: 'separator' },
+          { role: 'quit', label: 'Sair' },
+        ],
+      },
       {
         label: 'Editar',
         submenu: [

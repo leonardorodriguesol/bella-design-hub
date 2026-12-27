@@ -28,11 +28,11 @@ export class CorruptDatabaseError extends Error {
   }
 }
 
-/** Recusa um banco danificado antes de migrar ou gravar nele. */
-export function checkIntegrity(sqlite: Database.Database) {
+/** Recusa um banco danificado antes de migrar ou gravar nele. O `integrity_check` é mais lento e confere também os índices. */
+export function checkIntegrity(sqlite: Database.Database, check: 'quick_check' | 'integrity_check' = 'quick_check') {
   let result: unknown
   try {
-    result = sqlite.pragma('quick_check(1)', { simple: true })
+    result = sqlite.pragma(`${check}(1)`, { simple: true })
   } catch (error) {
     throw asCorruptDatabase(error)
   }
