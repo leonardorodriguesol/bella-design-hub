@@ -15,7 +15,7 @@ import { Products } from '../../src/pages/products'
 import { ServiceOrders } from '../../src/pages/service-orders'
 import { customer, expense, fakeApi, order, product, refuse, renderPage, renderRoutes, schedule, setNow } from './fake-api'
 
-const rowOf = async (text: string) => (await screen.findByText(text, { selector: 'td' })).closest('tr')!
+const rowOf = async (text: string) => (await screen.findByText(text, { selector: 'td, td *' })).closest('tr')!
 
 afterEach(() => {
   vi.useRealTimers()
@@ -27,8 +27,10 @@ describe('item 5: pedido cancelado', () => {
     fakeApi({ 'GET /api/customers': [customer], 'GET /api/orders': [order({ status: 4, deliveryDate: '2026-02-01' })] })
     renderPage(<Orders />)
 
-    await userEvent.setup().click(within(await rowOf('PED-1')).getByRole('button', { name: 'Detalhes' }))
-    const card = within(screen.getByText('Status atual').parentElement!.parentElement!)
+    const user = userEvent.setup()
+    await user.click(within(await rowOf('PED-1')).getByRole('button', { name: 'Mais opções' }))
+    await user.click(screen.getByRole('menuitem', { name: 'Detalhes' }))
+    const card = within(screen.getByRole('dialog'))
 
     expect(card.getAllByText('Cancelado').length).toBeGreaterThan(0)
     for (const step of ['Pendente', 'Produção', 'Enviado', 'Entregue', 'Atrasado']) {
@@ -102,7 +104,8 @@ describe('item 8: contador com o filtro Atrasado', () => {
     renderRoutes('/orders')
     await rowOf('ATRASADO')
 
-    await userEvent.setup().selectOptions(screen.getByLabelText('Status'), 'Overdue')
+    const tabs = within(screen.getByRole('group', { name: 'Filtrar por status' }))
+    await userEvent.setup().click(tabs.getByRole('button', { name: /^Atrasados\s*1$/ }))
 
     expect(screen.getByRole('heading', { level: 1 }).parentElement).toHaveTextContent(/1 pedido$/)
   })
@@ -152,7 +155,7 @@ describe('item 9: telas desatualizadas depois de editar', () => {
     orders.unmount()
 
     show(<ServiceOrders />)
-    expect(await screen.findByText('PED-1-NOVO', { selector: 'td' })).toBeInTheDocument()
+    expect(await screen.findByText('PED-1-NOVO', { selector: 'td, td *' })).toBeInTheDocument()
   })
 
   it('as OS mostram o nome atual depois de editar um cliente', async () => {
@@ -180,7 +183,7 @@ describe('item 9: telas desatualizadas depois de editar', () => {
     const user = userEvent.setup()
 
     const first = show(<ServiceOrders />)
-    await screen.findByText('Amanda', { selector: 'td' })
+    await screen.findByText('Amanda', { selector: 'td, td *' })
     first.unmount()
 
     const customers = show(<Customers />)
@@ -195,7 +198,7 @@ describe('item 9: telas desatualizadas depois de editar', () => {
     customers.unmount()
 
     show(<ServiceOrders />)
-    expect(await screen.findByText('Beatriz', { selector: 'td' })).toBeInTheDocument()
+    expect(await screen.findByText('Beatriz', { selector: 'td, td *' })).toBeInTheDocument()
     // a coluna vem da lista de clientes; a impressão também usa o cliente que vem na OS
     await waitFor(() => expect(sent.filter((r) => r.method === 'GET' && r.url === '/api/serviceOrders')).toHaveLength(2))
   })
@@ -280,14 +283,14 @@ describe('item 11: mensagem nova dura o tempo dela', () => {
 
   it.each([
     ['clientes', <Customers />, { 'GET /api/customers': [customer] }, 'Excluir', 'Cliente removido com sucesso!'],
-    ['pedidos', <Orders />, { 'GET /api/orders': [order()] }, 'Excluir', 'Pedido removido com sucesso!'],
+    ['pedidos', <Orders />, { 'GET /api/orders': [order()] }, 'Mais opções', 'Pedido removido com sucesso!'],
     ['despesas', <Expenses />, { 'GET /api/expenses': [expense()] }, 'Excluir', 'Despesa removida com sucesso!'],
     ['produção', <Production />, { 'GET /api/productionSchedules': [schedule()] }, 'Remover do plano', 'Planejamento removido!'],
     [
       'ordens de serviço',
       <ServiceOrders />,
       { 'GET /api/serviceOrders': [serviceOrder] },
-      'Excluir',
+      'Mais opções',
       'Ordem de serviço excluída com sucesso!',
     ],
   ])('%s', async (_name, page, routes, button, message) => {
@@ -295,10 +298,16 @@ describe('item 11: mensagem nova dura o tempo dela', () => {
     renderPage(page)
     const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime })
 
-    await user.click(await screen.findByRole('button', { name: button }))
+    // em pedidos e ordens de serviço, o Excluir fica no menu da linha
+    const remove = async () => {
+      await user.click(await screen.findByRole('button', { name: button }))
+      if (button === 'Mais opções') await user.click(screen.getByRole('menuitem', { name: 'Excluir' }))
+    }
+
+    await remove()
     await screen.findByText(message)
     await act(() => vi.advanceTimersByTimeAsync(3000))
-    await user.click(screen.getByRole('button', { name: button }))
+    await remove()
     await act(() => vi.advanceTimersByTimeAsync(1500))
 
     expect(screen.getByText(message)).toBeInTheDocument()

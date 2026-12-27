@@ -18,7 +18,7 @@ type User = ReturnType<typeof userEvent.setup>
 
 const message = 'O servidor recusou a gravação.'
 const refused = () => screen.findAllByText(message)
-const rowOf = async (text: string) => (await screen.findByText(text, { selector: 'td' })).closest('tr')!
+const rowOf = async (text: string) => (await screen.findByText(text, { selector: 'td, td *' })).closest('tr')!
 
 const type = async (user: User, field: HTMLElement, value: string) => {
   await user.clear(field)
@@ -86,7 +86,7 @@ describe('item 1: erro ao salvar não limpa o que foi digitado', () => {
     renderPage(<ServiceOrders />)
     const user = userEvent.setup()
 
-    const openButton = screen.getByRole('button', { name: 'Gerar ordem de serviço' })
+    const openButton = screen.getByRole('button', { name: 'Nova ordem de serviço' })
     await waitFor(() => expect(openButton).toBeEnabled())
     await user.click(openButton)
     await user.selectOptions(await screen.findByLabelText('Cliente*'), 'c1')
@@ -173,7 +173,7 @@ const editCases: EditCase[] = [
     putRoute: 'PUT /api/orders/o1',
     deleteRoute: 'DELETE /api/orders/o1',
     removed: 'Pedido removido com sucesso!',
-    remove: inRow('PED-1', 'Excluir'),
+    remove: inMenu('PED-1', 'Excluir'),
     edit: inRow('PED-1', 'Editar'),
     field: () => screen.getByLabelText('Descrição'),
     save: 'Salvar pedido',

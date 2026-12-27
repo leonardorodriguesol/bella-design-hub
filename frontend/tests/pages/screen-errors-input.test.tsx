@@ -10,7 +10,7 @@ import { Production } from '../../src/pages/production'
 import { Products } from '../../src/pages/products'
 import { customer, expense, fakeApi, order, product, refuse, renderPage, schedule, setNow } from './fake-api'
 
-const rowOf = async (text: string) => (await screen.findByText(text, { selector: 'td' })).closest('tr')!
+const rowOf = async (text: string) => (await screen.findByText(text, { selector: 'td, td *' })).closest('tr')!
 const settle = () => act(() => new Promise<void>((resolve) => setTimeout(resolve, 50)))
 
 describe('item 12: cliente sem e-mail', () => {

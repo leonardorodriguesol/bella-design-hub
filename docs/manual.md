@@ -133,13 +133,14 @@ O pedido aparece como **Atrasado** a partir do dia seguinte à data de entrega, 
 
 ### Encontrar e conferir
 
-- Use os filtros **Cliente** e **Status**. O filtro de status também tem a opção **Atrasado**.
-- Clique em **Detalhes** para ver os itens, as datas e o andamento.
+- As abas separam os pedidos por status, e o número ao lado mostra quantos há em cada uma. Um pedido atrasado aparece na aba do status dele e também em **Atrasados**.
+- Para encontrar um pedido, digite o nome do cliente ou o código em **Buscar cliente ou código**. A busca vale dentro da aba escolhida.
+- Clique no nome do cliente para ver os itens, as datas, o telefone e o andamento. Ali também dá para gerar a ordem de serviço.
 
 ### Corrigir e excluir
 
 - Em **Editar**, dá para mudar a data, o status e os itens. O cliente não pode ser trocado: se foi escolhido errado, exclua o pedido e crie outro.
-- Um pedido que tem ordem de serviço não pode ser excluído. Exclua a ordem de serviço primeiro.
+- Para excluir, clique em **Mais opções** (os três pontos) e em **Excluir**. Um pedido que tem ordem de serviço não pode ser excluído. Exclua a ordem de serviço primeiro.
 
 ## Ordens de serviço
 
@@ -147,7 +148,11 @@ A ordem de serviço, ou OS, é o documento que acompanha a entrega ou a instala�
 
 ### Gerar
 
-1. Clique no botão **Gerar ordem de serviço**, no alto da tela.
+O jeito mais rápido é abrir o pedido, em **Pedidos**, e clicar em **Gerar ordem de serviço**: o cliente e o pedido já vêm escolhidos. Se o pedido já tem uma OS, o botão muda para **Ver ordens de serviço**.
+
+Pela tela **Ordens de serviço**:
+
+1. Clique em **Nova ordem de serviço**.
 2. Escolha o cliente e depois o pedido.
 3. Confira a **Data de execução** e, se quiser, informe o responsável e as observações.
 4. Em **Serviços extras**, clique em **Adicionar serviço** para incluir uma taxa de entrega, por exemplo.
@@ -163,6 +168,13 @@ Os produtos do pedido entram sozinhos na OS.
 2. Escolha a impressora e confirme.
 
 Saem duas vias iguais, uma para o cliente e outra para a marcenaria, com linha de corte e espaço para assinatura. Se houver muitos itens, a impressão continua em outra página.
+
+### Encontrar, corrigir e excluir
+
+- Para encontrar, digite o nome do cliente ou o código do pedido em **Buscar cliente ou pedido**.
+- Para ver os itens e as observações, clique no nome do cliente.
+- Para corrigir, clique em **Editar** na linha da OS.
+- Para excluir, clique em **Mais opções** (os três pontos) e em **Excluir**.
 
 ### Se o pedido mudou depois
 
