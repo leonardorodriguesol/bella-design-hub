@@ -100,7 +100,7 @@ O script roda tipos, lint e testes. `NÃO VERIFICADO` quer dizer que aquele item
 npm run package --prefix desktop
 ```
 
-O arquivo sai em `desktop/release/Bella-Design-Hub-Setup-<versão>.exe`. Feche o VS Code antes: ele pode prender arquivos de um pacote anterior e causar o erro `EBUSY`. A versão é a de `desktop/package.json`; aumente-a a cada entrega.
+O arquivo sai em `desktop/release/Bella-Design-Hub-Setup-<versão>.exe`. Feche o VS Code antes: ele pode prender arquivos de um pacote anterior e causar o erro `EBUSY`. Para entregar uma versão, use a [pipeline](#pipeline-e-versões).
 
 Para testar o código atual como programa instalado, sem mudar a versão e com o VS Code aberto:
 
@@ -132,9 +132,55 @@ O texto fica em [`docs/manual.md`](manual.md) e é o mesmo da tela **Ajuda**, qu
 
 `frontend/src/lib/manual.ts` entende títulos, parágrafos, listas de um nível, tabelas, citações, negrito, `código` e links para seções. Os testes falham se houver outro formato ou link quebrado.
 
-## CI
+## Pipeline e versões
 
-Workflows no GitHub Actions:
+Tudo roda em um workflow só do GitHub Actions: `.github/workflows/pipeline.yml`.
 
-- `server-ci.yml`: tipos, lint e testes do servidor; no Windows, gera o pacote e testa a abertura.
-- `frontend-ci.yml`: lint, build e testes das telas.
+```mermaid
+flowchart LR
+  push["Push em uma branch"] --> checks
+  tag["Tag v1.0.0"] --> checks
+  subgraph checks["Build e testes"]
+    telas["Telas"]
+    servidor["Servidor"]
+    desktop["Desktop"]
+  end
+  checks -- "só com tag" --> instalador["Instalador<br>gera, instala e testa a abertura"]
+  instalador --> release["Release<br>recebe o .exe"]
+```
+
+| O que você faz | O que roda | Resultado |
+|----------------|------------|-----------|
+| Push em qualquer branch | Tipos, lint, testes e build | Certo ou erro no commit e no PR |
+| Cria uma tag `v...` | O mesmo e, se passar, o instalador | `.exe` na página de Releases |
+
+Para testar o programa antes de publicar, use o build local: `npm run install:local --prefix desktop`.
+
+### Publicar uma versão
+
+1. Confira se a última execução da branch passou, na aba **Actions**.
+2. Abra [Releases](https://github.com/leonardorodriguesol/bella-design-hub/releases) e clique em **Draft a new release**.
+3. Em **Choose a tag**, digite a versão nova, como `v1.0.0`, e escolha **Create new tag**.
+4. Em **Target**, escolha a branch. Para uma versão de uso, a `main`.
+5. Escreva o que mudou, ou clique em **Generate release notes**.
+6. Se for versão de teste, marque **Set as a pre-release**.
+7. Clique em **Publish release** e espere a pipeline terminar. O instalador aparece em **Assets**.
+
+O número da tag vira a versão do programa. Não é preciso mudar `desktop/package.json`: o número de lá só vale para o build local.
+
+| Mudou o quê | Exemplo |
+|-------------|---------|
+| Só correção | `v1.0.0` → `v1.0.1` |
+| Novidade | `v1.0.1` → `v1.1.0` |
+| Mudança grande | `v1.1.0` → `v2.0.0` |
+| Versão de teste, marcada como pré-lançamento | `v1.1.0-beta.1` |
+
+Uma tag enviada por `git push` também funciona: a pipeline cria a Release.
+
+### Se a publicação falhar
+
+A Release criada na tela fica visível, mas sem o instalador.
+
+- **Falha passageira**, como queda de rede: na execução, clique em **Re-run failed jobs**. Depois de 7 dias, use **Re-run all jobs**.
+- **Erro no código:** corrija, apague a Release e a tag, e publique de novo. Se alguém já baixou essa versão, use um número novo.
+- **Erro 403 ao publicar:** em **Settings > Actions > General > Workflow permissions**, libere a escrita.

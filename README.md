@@ -14,11 +14,11 @@ Sistema da marcenaria Bella Design. Reúne clientes, pedidos, ordens de serviço
 
 ## Instalar
 
-1. Abra o arquivo `Bella-Design-Hub-Setup`.
+1. Baixe o arquivo `Bella-Design-Hub-Setup` da [versão mais nova](https://github.com/leonardorodriguesol/bella-design-hub/releases/latest), em **Assets**, e abra.
 2. Se o Windows mostrar um aviso, clique em **Mais informações** e em **Executar assim mesmo**. O instalador ainda não tem assinatura digital.
 3. Abra o programa pelo atalho da área de trabalho.
 
 ## Documentação
 
 - **[Manual de uso](docs/manual.md):** passo a passo de cada tela, backup e problemas comuns. Também está no programa, em **Ajuda**.
-- **[Desenvolvimento](docs/desenvolvimento.md):** arquitetura, como rodar o projeto e gerar o instalador.
+- **[Desenvolvimento](docs/desenvolvimento.md):** arquitetura, como rodar o projeto e [publicar uma versão](docs/desenvolvimento.md#publicar-uma-versão).
