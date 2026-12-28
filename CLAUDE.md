@@ -12,21 +12,16 @@ Programa instalável para Windows, com os dados no próprio computador.
 
 ## Como trabalhar
 - Responda em português do Brasil. Interface e mensagens de erro também; nomes no código em inglês.
-- O fluxo é o plugin `laf` (Lean Agentic Flow). Mudança no projeto: `/laf:plan` grava o plano em `local/tasks/`; `/laf:run` implementa. Pedido pequeno vai direto no `/laf:run`.
 - Não faça commit nem push, a menos que o usuário peça.
 - Faça só o que foi pedido. Problema fora do escopo: avise, não corrija.
 - Dependência nova só com aprovação.
 
-## Lean Agentic Flow
-Pedido de mudança segue o plugin `laf`: planejar com `/laf:plan`, executar com `/laf:run`. Vale também para pedido em linguagem natural.
+## Mudanças no projeto
 - Verificar: `node scripts/verificar.mjs`
-- Isolamento: branch
 - Branch base: main
-- Modo: com paradas
-- Commit local por parte no modo até o fim: não
-- Antes do push: revisão de segurança com o agente `laf:security`
-- Áreas de risco (no mínimo tarefa média): banco, dinheiro, segurança e contrato da API
-- Revisor com opus: partes que mexem com dinheiro, segurança ou dados existentes
+- Plano com várias partes: pare entre elas e espere o usuário.
+- Antes do push: rode `/security-review`.
+- Áreas de risco (rode `/code-review` no fim): banco, dinheiro, segurança e contrato da API
 - Documentos a atualizar: `docs/manual.md`, quando mudar uma tela
 
 ## Verificar
